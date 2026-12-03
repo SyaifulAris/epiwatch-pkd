@@ -1,6 +1,11 @@
-/* Mode D — fully functional demonstration environment running in the browser with SYNTHETIC records.
- * Simulates the backend scheduler (0800H, 1300H, 1700H, 2330H Asia/Kuala_Lumpur), manual refresh, failures,
- * the Early Warning Engine and the local workflow audit trail. Imported files (Mode C test) stay in memory only.
+/* In-browser provider with two personalities:
+ *  - Mode D (demo): SYNTHETIC records; simulates the backend scheduler (0800H, 1300H, 1700H, 2330H
+ *    Asia/Kuala_Lumpur), manual refresh, failures, the Early Warning Engine and the workflow audit trail.
+ *  - Local real-data mode ("Mod Data Sebenar"): no synthetic data. The officer exports the notification list from
+ *    eNotifikasi with their own account and loads the file here. Records are processed in THIS device's memory only:
+ *    never uploaded, never written to browser storage, discarded when the app is closed. Only non-sensitive settings
+ *    (disease rules, chosen role) are persisted. Each file load counts as an update run; a reminder is raised when a
+ *    0800H / 1300H / 1700H / 2330H slot passes without a newer file.
  */
 import type { DataProvider, LoginInput } from './provider';
 import type {
@@ -8,7 +13,7 @@ import type {
   GeoPoint, GeoResult, ImportPreview, PeriodKey, ReportArchiveEntry, Scope, SyncRun, SyncStatus, User, WorkflowPatch
 } from '../lib/types';
 import { BaseRecord, firstSeenFor, generateBase, toCaseRecord } from '../demo/generator';
-import { demoRules } from '../demo/rules';
+import { demoRules, ruleTemplates } from '../demo/rules';
 import { DISTRICT, FACILITIES, MUKIMS, OFFICERS } from '../demo/geo';
 import { deriveCase } from '../engine/derive';
 import { applyFilter } from '../engine/filter';
@@ -21,7 +26,8 @@ import { HOUR, addDays, epiWeek, fmtDate, klAt, klDate, klHourLabel, klMidnight,
 import { hashString, toCsv } from '../lib/utils';
 import { can, type Permission } from '../lib/permissions';
 
-const KEY = 'epiwatch-demo-v1';
+const DEMO_KEY = 'epiwatch-demo-v1';
+const LOCAL_KEY = 'epiwatch-local-v1';
 const iso = (ms: number) => new Date(ms).toISOString();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -47,8 +53,12 @@ interface DemoState {
 }
 const fresh = (day: string): DemoState => ({ day, user: null, edits: {}, alerts: [], manual: [], failFrom: null, rules: null, users: null, audit: [], evaluatedFor: -1 });
 
+export const LOCAL_USER: User = { id: 'u-local', username: 'peranti', full_name: 'Pengguna peranti ini', role: 'epid', unit: 'PKD Segamat', active: true, mfa_enabled: false, last_login: null };
+
 export class DemoProvider implements DataProvider {
-  mode = 'demo' as const;
+  readonly mode: 'demo' | 'local';
+  private readonly local: boolean;
+  private readonly KEY: string;
   private s: DemoState;
   private imported: CaseRecord[] = [];
   private base: BaseRecord[] = [];
@@ -60,17 +70,22 @@ export class DemoProvider implements DataProvider {
   private version = 0;
   private syncing = false;
 
-  constructor() {
+  constructor(opts: { local?: boolean } = {}) {
+    this.local = !!opts.local;
+    this.mode = this.local ? 'local' : 'demo';
+    this.KEY = this.local ? LOCAL_KEY : DEMO_KEY;
     this.s = this.load();
+    if (this.local) Object.assign(this, { demoSetFailure: undefined, demoReset: undefined });
   }
 
   /* ---------------- persistence ---------------- */
   private load(): DemoState {
     const day = klDate(Date.now());
     try {
-      const raw = localStorage.getItem(KEY);
+      const raw = localStorage.getItem(this.KEY);
       if (raw) {
         const s = JSON.parse(raw) as DemoState;
+        if (this.local) return { ...fresh(day), user: s.user ?? null, rules: s.rules ?? null };
         if (s.day !== day) return { ...fresh(day), user: s.user, rules: s.rules, users: s.users, edits: s.edits ?? {}, audit: (s.audit ?? []).slice(0, 200) };
         return { ...fresh(day), ...s };
       }
@@ -84,7 +99,9 @@ export class DemoProvider implements DataProvider {
     const alerts = this.s.alerts.filter((a) => !a.case_ids.some((id) => imp.has(id)));
     const edits = Object.fromEntries(Object.entries(this.s.edits).filter(([k]) => !imp.has(k)));
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...this.s, alerts, edits }));
+      // Real-data mode: persist ONLY non-sensitive settings. Case records, edits, alerts and audit stay in memory.
+      if (this.local) localStorage.setItem(this.KEY, JSON.stringify({ day: this.s.day, user: this.s.user, rules: this.s.rules }));
+      else localStorage.setItem(this.KEY, JSON.stringify({ ...this.s, alerts, edits }));
     } catch {
       /* storage full or unavailable: keep in memory */
     }
@@ -97,15 +114,16 @@ export class DemoProvider implements DataProvider {
     if (!can(this.s.user?.role, p)) throw new Error('Akses ditolak: peranan anda tidak dibenarkan untuk tindakan ini.');
   }
   private rules(): DiseaseRule[] {
-    return this.s.rules ?? demoRules();
+    return this.s.rules ?? (this.local ? ruleTemplates() : demoRules());
   }
   private ensureDay(today: string) {
-    if (this.s.day !== today) {
+    if (this.s.day !== today && this.local) this.s.day = today; // real data: imports, alerts and edits survive midnight
+    else if (this.s.day !== today) {
       this.s = { ...fresh(today), user: this.s.user, rules: this.s.rules, users: this.s.users, edits: this.s.edits, audit: this.s.audit };
       this.save();
     }
     if (this.baseDay !== today) {
-      this.base = generateBase(today);
+      this.base = this.local ? [] : generateBase(today);
       this.baseDay = today;
       this.memoKey = '';
       this.runsKey = '';
@@ -128,6 +146,7 @@ export class DemoProvider implements DataProvider {
     const now = Date.now();
     const today = klDate(now);
     this.ensureDay(today);
+    if (this.local) return [...this.s.manual].sort((x, y) => y.started_at.localeCompare(x.started_at));
     const key = `${Math.floor(now / 60000)}|${this.s.failFrom}|${this.s.manual.length}|${this.s.manual.map((m) => m.alerts_created).join(',')}`;
     if (key === this.runsKey) return this.runsMemo;
     const from = klMidnight(addDays(today, -7));
@@ -184,7 +203,10 @@ export class DemoProvider implements DataProvider {
       if (b.received_at > T) break;
       recs.push(this.applyEdits(toCaseRecord(b, T, firstSeenFor(b.received_at, succ))));
     }
-    this.imported.forEach((r) => recs.push(this.applyEdits(r)));
+    this.imported.forEach((r) => {
+      if (this.local && T && r.received_at && Date.parse(r.received_at) > T + 60000) return;
+      recs.push(this.applyEdits(r));
+    });
     return recs.map((r) => deriveCase(r, ctx));
   }
   private cases(): CaseView[] {
@@ -202,7 +224,7 @@ export class DemoProvider implements DataProvider {
 
   /* ---------------- early warning ---------------- */
   private seedOutbreak(cs: CaseView[]) {
-    if (this.s.alerts.some((a) => a.id === 'seed-fp')) return;
+    if (this.local || this.s.alerts.some((a) => a.id === 'seed-fp')) return;
     const fp = cs.filter((c) => c.id.includes('-FP'));
     if (fp.length < 2) return;
     const t0 = Date.parse(fp[fp.length - 1].received_at!) + HOUR;
@@ -260,6 +282,12 @@ export class DemoProvider implements DataProvider {
 
   /* ---------------- DataProvider ---------------- */
   async login(i: LoginInput) {
+    if (this.local) {
+      this.s.user = { ...LOCAL_USER, last_login: iso(Date.now()) };
+      this.log('login', 'user', LOCAL_USER.id, 'Mod Data Sebenar (peranti)');
+      this.save();
+      return this.s.user;
+    }
     const users = this.s.users ?? DEMO_USERS;
     const u = users.find((x) => x.role === i.role && x.active) ?? users.find((x) => x.username === i.username);
     if (!u) throw new Error('Pengguna demo tidak dijumpai atau tidak aktif.');
@@ -277,6 +305,7 @@ export class DemoProvider implements DataProvider {
     return this.s.user;
   }
   async syncStatus(): Promise<SyncStatus> {
+    if (this.local) return this.localStatus();
     const runs = this.runs();
     const lastRun = runs.find((r) => r.status !== 'running') ?? null;
     const lastSuccess = runs.find((r) => r.status === 'success') ?? null;
@@ -291,6 +320,29 @@ export class DemoProvider implements DataProvider {
       next_scheduled: iso(nextSlotAfter(now)),
       stale,
       stale_reason: !stale ? null : lastRun?.status === 'failed' ? lastRun.error : 'Tiada synchronisation berjaya dalam tempoh dijangka.',
+      schedule: ['0800H', '1300H', '1700H', '2330H'],
+      timezone: 'Asia/Kuala_Lumpur'
+    };
+  }
+  private localStatus(): SyncStatus {
+    const now = Date.now();
+    const last = this.runs().find((r) => r.status === 'success') ?? null;
+    const slots = slotsBetween(now - 24 * HOUR, now);
+    const lastSlot = slots.length ? slots[slots.length - 1] : null;
+    const lastMs = last ? Date.parse(last.started_at) : 0;
+    const missed = !!last && !!lastSlot && lastMs < lastSlot.ms;
+    const stale = !last || missed;
+    return {
+      data_mode: 'demo', // in-browser provider; callers distinguish real-data mode via provider.mode === 'local'
+      source_mode: 'C',
+      integration_verified: false,
+      last_success: last,
+      last_run: last,
+      next_scheduled: iso(nextSlotAfter(now)),
+      stale,
+      stale_reason: !last
+        ? 'Tiada data dimuat naik. Eksport senarai notifikasi dari eNotifikasi dan muat naik melalui Import.'
+        : missed ? `Slot kemas kini ${lastSlot!.slot} telah berlalu — muat naik fail eksport eNotifikasi terkini.` : null,
       schedule: ['0800H', '1300H', '1700H', '2330H'],
       timezone: 'Asia/Kuala_Lumpur'
     };
@@ -381,7 +433,7 @@ export class DemoProvider implements DataProvider {
     const rows = applyFilter(this.cases(), f, klDate(Date.now()));
     const header = ['ID kes', 'ID notifikasi', 'No. daftar', 'Penyakit', 'Klasifikasi', 'Umur', 'Kumpulan umur', 'Jantina', 'Mukim', 'Lokaliti', 'Institusi', 'Fasiliti', 'Tarikh onset', 'Masa notifikasi', 'Masa diterima', 'Status daftar', 'Status siasatan', 'Dokumentasi tindakan', 'Pegawai', 'Tarikh akhir tindakan', 'Melebihi tempoh', 'ID wabak', 'Isu kualiti data'];
     const body = rows.map((c) => [c.case_ref, c.notification_id, c.registration_no, c.disease_name, c.case_classification, c.age, c.age_group, c.sex, c.mukim, c.locality, c.institution, c.facility, c.onset_date, c.notified_at, c.received_at, c.registration_status, c.investigation_status, c.action_documentation, c.assigned_officer, c.action_deadline, c.overdue ? 'Ya' : 'Tidak', c.outbreak_id, c.dq_flags.join('; ')]);
-    const title = `EpiWatch PKD Segamat — Senarai Kes — DATA SINTETIK DEMO — dijana ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' })}`;
+    const title = `EpiWatch PKD Segamat — Senarai Kes — ${this.local ? 'SULIT: DATA SEBENAR eNotifikasi' : 'DATA SINTETIK DEMO'} — dijana ${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kuala_Lumpur' })}`;
     this.log('export', 'cases', null, `${format} ${rows.length} rekod`);
     this.save();
     if (format === 'csv') return new Blob(['﻿' + toCsv([[title], header, ...body])], { type: 'text/csv;charset=utf-8' });
@@ -418,10 +470,23 @@ export class DemoProvider implements DataProvider {
     });
     const counts = new Map<string, number>();
     cs.forEach((c) => c.mukim && counts.set(c.mukim, (counts.get(c.mukim) ?? 0) + 1));
-    const aggregates = MUKIMS.map((m) => ({ mukim: m.name, lat: m.lat, lng: m.lng, count: counts.get(m.name) ?? 0 })).filter((a) => a.count > 0);
+    const aggregates = this.local ? this.localAggregates(cs, counts) : MUKIMS.map((m) => ({ mukim: m.name, lat: m.lat, lng: m.lng, count: counts.get(m.name) ?? 0 })).filter((a) => a.count > 0);
     const pts = can(this.s.user?.role, 'view_gis_points');
     const alerts = this.s.alerts.filter((a) => a.center && ['new', 'acknowledged', 'under_verification', 'confirmed'].includes(a.status) && (!q.disease || a.disease === q.disease));
     return { mode: pts ? 'points' : 'aggregate', points: pts ? points : [], aggregates, excluded: ex, needs_verification: pts ? nv : [], alerts, district: DISTRICT };
+  }
+  // Mukim aggregates for real data: centroid of the mukim's precise case coordinates, else the reference mukim centroid.
+  private localAggregates(cs: CaseView[], counts: Map<string, number>) {
+    const out: { mukim: string; lat: number; lng: number; count: number }[] = [];
+    counts.forEach((count, mukim) => {
+      const pts = cs.filter((c) => c.mukim === mukim && c.lat != null && c.lng != null && !c.dq_flags.includes('outside_district') && !c.dq_flags.includes('invalid_coordinates'));
+      if (pts.length) out.push({ mukim, count, lat: pts.reduce((a, c) => a + c.lat!, 0) / pts.length, lng: pts.reduce((a, c) => a + c.lng!, 0) / pts.length });
+      else {
+        const ref = MUKIMS.find((m) => m.name.toLowerCase() === mukim.toLowerCase());
+        if (ref) out.push({ mukim, count, lat: ref.lat, lng: ref.lng });
+      }
+    });
+    return out;
   }
   async listAlerts() {
     this.ensureEvaluated();
@@ -480,15 +545,16 @@ export class DemoProvider implements DataProvider {
   async approveRule(code: string, activate: boolean) {
     this.need('approve_rules');
     const u = this.s.user!;
-    this.s.rules = this.rules().map((r) => (r.code === code ? { ...r, verification: 'verified', status: activate ? 'active' : 'draft', approved_by: u.full_name, approved_at: iso(Date.now()) } : r));
+    this.s.rules = this.rules().map((r) => (r.code === code ? { ...r, verification: 'verified', status: activate ? 'active' : 'draft', approved_by: u.full_name, approved_at: iso(Date.now()), demo_only: this.local ? false : r.demo_only } : r));
     this.version++;
     this.s.evaluatedFor = -1;
     this.log('rule_approve', 'rule', code, activate ? 'aktif' : 'draf');
     this.save();
     return this.s.rules.find((r) => r.code === code)!;
   }
-  async runSync() {
+  async runSync(): Promise<{ run: SyncRun; created: Alert[] }> {
     this.need('trigger_sync');
+    if (this.local) throw new Error('Mod Data Sebenar: kemas kini dibuat dengan memuat naik fail eksport eNotifikasi terkini (menu Import).');
     const t0 = Date.now();
     if (this.syncing) {
       const skipped: SyncRun = { id: `skip-${t0}`, trigger: 'manual', slot: null, mode: 'D', started_at: iso(t0), finished_at: iso(t0), status: 'skipped', new_records: 0, updated_records: 0, duplicates: 0, duration_ms: 0, error: 'Synchronisation lain sedang berjalan — dielakkan pertindihan.', alerts_created: 0 };
@@ -547,11 +613,11 @@ export class DemoProvider implements DataProvider {
       : null;
     const dq = dataQuality(applyFilter(cases, { period: '30d' }, d)).score;
     return buildDailyReport(cases, this.s.alerts.filter((a) => Date.parse(a.detected_at) <= T + 60000), {
-      date: d, now: d === today && !at ? now : T, syncAt: T || null, stale, staleReason: status.stale_reason, rules: this.rules(), dqScore: dq, demo: true, reconciledLateNight: reconciled
+      date: d, now: d === today && !at ? now : T, syncAt: T || null, stale, staleReason: status.stale_reason, rules: this.rules(), dqScore: dq, demo: !this.local, reconciledLateNight: reconciled
     });
   }
   async weeklyReport(year: number, week: number) {
-    return buildWeeklyReport(this.cases(), this.s.alerts, year, week, this.rules(), Date.now(), true);
+    return buildWeeklyReport(this.cases(), this.s.alerts, year, week, this.rules(), Date.now(), !this.local);
   }
   async reportArchive(): Promise<ReportArchiveEntry[]> {
     const out: ReportArchiveEntry[] = this.runs()
@@ -577,24 +643,48 @@ export class DemoProvider implements DataProvider {
   }
   async importCommit(p: ImportPreview) {
     this.need('import_data');
+    const t0 = Date.now();
+    const runId = `imp-${t0}`;
     const synthetic = new Set(this.base.map((b) => b.notification_id));
+    const byId = new Map(this.imported.map((r, i) => [r.notification_id, i]));
     let inserted = 0, updated = 0, duplicates = 0;
     p.records.forEach((r) => {
       if (synthetic.has(r.notification_id)) return void duplicates++;
-      const i = this.imported.findIndex((x) => x.notification_id === r.notification_id);
-      if (i >= 0) {
-        this.imported[i] = { ...r, first_seen_at: this.imported[i].first_seen_at };
+      const i = byId.get(r.notification_id);
+      if (i != null) {
+        const prev = this.imported[i];
+        this.imported[i] = { ...r, case_ref: prev.case_ref, first_seen_at: prev.first_seen_at, first_seen_sync_id: prev.first_seen_sync_id };
         updated++;
       } else {
-        this.imported.push(r);
+        byId.set(r.notification_id, this.imported.length);
+        // real-data mode shows the eNotifikasi notification ID so the officer can find the case in eNotifikasi
+        this.imported.push({ ...r, case_ref: this.local ? r.notification_id : r.case_ref, first_seen_at: iso(t0), first_seen_sync_id: runId });
         inserted++;
       }
     });
+    if (this.local) {
+      const run: SyncRun = { id: runId, trigger: 'manual', slot: null, mode: 'C', started_at: iso(t0), finished_at: iso(Date.now()), status: 'success', new_records: inserted, updated_records: updated, duplicates: duplicates + p.duplicates_in_file, duration_ms: Date.now() - t0, error: null, alerts_created: 0 };
+      this.s.manual.push(run);
+      this.memoKey = '';
+      const created = this.evaluate(this.cases(), t0);
+      this.s.evaluatedFor = this.lastT();
+      run.alerts_created = created.length;
+    } else {
+      this.version++;
+      this.evaluate(this.cases(), Date.now());
+    }
     this.version++;
-    this.evaluate(this.cases(), Date.now());
-    this.log('import', 'cases', null, `${p.file_name}: ${inserted} baharu, ${updated} dikemas kini (memori sahaja)`);
+    this.log('import', 'cases', null, `${p.file_name}: ${inserted} baharu, ${updated} dikemas kini (memori peranti sahaja)`);
     this.save();
     return { inserted, updated, duplicates };
+  }
+  /** Real-data mode: wipe every record, edit and alert from memory (settings are kept). */
+  async clearLocalData() {
+    this.imported = [];
+    this.s = { ...fresh(klDate(Date.now())), user: this.s.user, rules: this.s.rules };
+    this.version++;
+    this.memoKey = '';
+    this.save();
   }
   async listUsers() {
     this.need('manage_users');
@@ -618,9 +708,14 @@ export class DemoProvider implements DataProvider {
     return this.s.audit;
   }
   async officers() {
+    if (this.local) return [...new Set(this.imported.map((r) => r.assigned_officer).filter(Boolean) as string[])].sort();
     return OFFICERS.map((o) => o.name);
   }
   async lookups() {
+    if (this.local) {
+      const uniq = (k: 'mukim' | 'facility') => [...new Set(this.imported.map((r) => r[k]).filter(Boolean) as string[])].sort();
+      return { mukims: uniq('mukim'), facilities: uniq('facility') };
+    }
     return { mukims: MUKIMS.map((m) => m.name), facilities: FACILITIES.map((f) => f.name) };
   }
   async demoSetFailure(on: boolean) {
@@ -636,7 +731,7 @@ export class DemoProvider implements DataProvider {
   }
   async demoReset() {
     try {
-      localStorage.removeItem(KEY);
+      localStorage.removeItem(this.KEY);
     } catch {
       /* ignore */
     }
