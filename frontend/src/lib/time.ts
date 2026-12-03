@@ -29,7 +29,8 @@ export function klMidnight(date: string): number {
   return Date.parse(`${date}T00:00:00+08:00`);
 }
 export function klAt(date: string, hhmm: string): number {
-  return Date.parse(`${date}T${hhmm}:00+08:00`);
+  const [h, m] = hhmm.split(':');
+  return Date.parse(`${date}T${h.padStart(2, '0')}:${(m ?? '0').padStart(2, '0')}:00+08:00`);
 }
 const utc = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 export function addDays(date: string, n: number): string {

@@ -23,6 +23,8 @@ export default function Dashboard() {
     setScopeState(s);
   };
   const { data, loading, error } = useData(() => provider.dashboard(scope), [scope]);
+  const rules = useData(() => provider.listRules(), []);
+  const short = (k: string, n: string) => rules.data?.find((r) => r.code === k)?.short ?? n;
   const nav = useNavigate();
   const en = lang === 'en';
   const go = (k: Kpi) => {
@@ -100,7 +102,7 @@ export default function Dashboard() {
               ) : <div className="px-4 py-8 text-center text-sm muted">{en ? 'No active alerts.' : 'Tiada amaran aktif.'}</div>}
             </Card>
             <Card title={en ? 'Daily disease notification (today)' : 'Notifikasi penyakit hari ini'} subtitle={fmtDate(data.today)}>
-              {data.today_by_disease.length ? <BarSimple data={data.today_by_disease.map((d) => ({ label: d.name, count: d.count }))} height={250} name={en ? 'Cases' : 'Bilangan kes'} /> : <div className="py-10 text-center text-sm muted">{t('c.no_data')}</div>}
+              {data.today_by_disease.length ? <BarSimple data={data.today_by_disease.map((d) => ({ label: short(d.key, d.name), count: d.count }))} height={250} name={en ? 'Cases' : 'Bilangan kes'} /> : <div className="py-10 text-center text-sm muted">{t('c.no_data')}</div>}
             </Card>
             <Card title={en ? 'Notification trend — last 7 days' : 'Trend notifikasi — 7 hari'} subtitle={data.baseline_note}>
               <TrendChart data={data.trend.map((d) => ({ ...d, date: d.date.slice(8, 10) + '/' + d.date.slice(5, 7) }))} height={250} labels={{ count: en ? 'Notifications' : 'Notifikasi', baseline: 'Baseline' }} />
