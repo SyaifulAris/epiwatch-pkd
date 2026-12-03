@@ -6,9 +6,9 @@ import type {
 
 export interface LoginInput { username?: string; password?: string; otp?: string; role?: Role }
 
-/** One contract, two implementations: DemoProvider (synthetic, in-browser) and ApiProvider (FastAPI backend). */
+/** One contract: DemoProvider (in-browser; synthetic demo or local real-data mode) and ApiProvider (FastAPI backend). */
 export interface DataProvider {
-  mode: 'demo' | 'api';
+  mode: 'demo' | 'local' | 'api';
   login(input: LoginInput): Promise<User>;
   logout(): Promise<void>;
   me(): Promise<User | null>;
@@ -42,4 +42,5 @@ export interface DataProvider {
   lookups(): Promise<{ mukims: string[]; facilities: string[] }>;
   demoSetFailure?(on: boolean): Promise<void>;
   demoReset?(): Promise<void>;
+  clearLocalData?(): Promise<void>;
 }
