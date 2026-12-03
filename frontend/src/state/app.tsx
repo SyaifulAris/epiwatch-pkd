@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Alert, Lang, SyncStatus, User } from '../lib/types';
 import type { DataProvider } from '../data/provider';
 import { DemoProvider } from '../data/demoProvider';
@@ -6,13 +6,28 @@ import { ApiProvider } from '../data/apiProvider';
 import { translate } from '../lib/i18n';
 import { can as canRole, type Permission } from '../lib/permissions';
 
+/** Build-time mode: 'api' (server backend) or 'demo' (static build, e.g. GitHub Pages). */
 export const DATA_MODE: 'demo' | 'api' = import.meta.env.VITE_DATA_MODE === 'api' ? 'api' : 'demo';
-function createProvider(): DataProvider {
-  return DATA_MODE === 'api' ? new ApiProvider(import.meta.env.VITE_API_BASE || '/api') : new DemoProvider();
+/** Runtime mode of a static build: synthetic demo, or real eNotifikasi export processed on this device only. */
+export type RuntimeMode = 'demo' | 'local' | 'api';
+const MODE_KEY = 'epiwatch-runtime-mode';
+function createProvider(m: RuntimeMode): DataProvider {
+  if (DATA_MODE === 'api') return new ApiProvider(import.meta.env.VITE_API_BASE || '/api');
+  return new DemoProvider({ local: m === 'local' });
+}
+function initialMode(): RuntimeMode {
+  if (DATA_MODE === 'api') return 'api';
+  try {
+    return localStorage.getItem(MODE_KEY) === 'local' ? 'local' : 'demo';
+  } catch {
+    return 'demo';
+  }
 }
 
 interface AppState {
   provider: DataProvider;
+  mode: RuntimeMode;
+  chooseMode: (m: 'demo' | 'local') => DataProvider;
   user: User | null;
   setUser: (u: User | null) => void;
   ready: boolean;
@@ -45,7 +60,19 @@ const readSeen = (): Set<string> => {
 };
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const provider = useMemo(createProvider, []);
+  const [provider, setProvider] = useState<DataProvider>(() => createProvider(initialMode()));
+  const mode: RuntimeMode = provider.mode;
+  const chooseMode = useCallback((m: 'demo' | 'local') => {
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* ignore */
+    }
+    if (provider.mode === m) return provider;
+    const p = createProvider(m);
+    setProvider(p);
+    return p;
+  }, [provider]);
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem('epiwatch-lang') as Lang) || 'ms');
@@ -61,6 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [activeAlerts, setActiveAlerts] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const lastSuccessId = useRef<string | null>(null);
+  const lastReminder = useRef<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -87,6 +115,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     try {
       const s = await provider.syncStatus();
+      // Real-data mode: remind the officer when a 0800H/1300H/1700H/2330H slot passes without a newer export.
+      if (provider.mode === 'local' && s.stale && s.last_success && s.stale_reason && s.stale_reason !== lastReminder.current) {
+        lastReminder.current = s.stale_reason;
+        setToast(s.stale_reason);
+        window.setTimeout(() => setToast(null), 8000);
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') new Notification('EpiWatch PKD', { body: s.stale_reason, icon: `${import.meta.env.BASE_URL}icons/icon-192.png` });
+        } catch {
+          /* notifications unsupported (e.g. iOS Safari tab) */
+        }
+      }
       setSync(s);
       const id = s.last_success?.id ?? null;
       if (lastSuccessId.current && id && id !== lastSuccessId.current) bump(); // a scheduled sync completed
@@ -137,7 +176,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [provider, bump, notify, lang]);
 
   const value: AppState = {
-    provider, user, setUser, ready, lang, setLang: setLangState, theme, setTheme: setThemeState, t, version, bump,
+    provider, mode, chooseMode, user, setUser, ready, lang, setLang: setLangState, theme, setTheme: setThemeState, t, version, bump,
     sync, syncing, runSync, popup, dismissPopup, activeAlerts, can: (p) => canRole(user?.role, p), toast, notify
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

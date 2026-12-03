@@ -6,7 +6,8 @@ import { PriorityBadge } from '../components/badges';
 import { klDateTime } from '../lib/time';
 
 export default function Rules() {
-  const { provider, t, can, lang, bump, notify } = useApp();
+  const { provider, t, can, lang, bump, notify, mode } = useApp();
+  const [confirmAll, setConfirmAll] = useState(false);
   const en = lang === 'en';
   const { data, loading } = useData(() => provider.listRules(), []);
   const [edit, setEdit] = useState<DiseaseRule | null>(null);
@@ -32,6 +33,16 @@ export default function Rules() {
       notify((e as Error).message);
     }
   };
+  const activateAll = async () => {
+    try {
+      for (const r of data ?? []) if (r.status !== 'active') await provider.approveRule(r.code, true);
+      setConfirmAll(false);
+      bump();
+      notify(en ? 'All rules verified and activated' : 'Semua peraturan disahkan dan diaktifkan');
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
   const num = (v: string) => (v === '' ? null : Number(v));
   return (
     <div className="space-y-3">
@@ -40,6 +51,19 @@ export default function Rules() {
         <p className="text-xs muted">{en ? 'Disease-specific, configurable surveillance rules. The same outbreak definition is never applied to all diseases.' : 'Peraturan surveilans khusus penyakit yang boleh dikonfigurasi. Definisi wabak yang sama tidak digunakan untuk semua penyakit.'}</p>
       </div>
       <Notice tone="amber">{en ? 'No official MOH outbreak threshold or mandatory deadline is invented by EpiWatch. Rules ship as DRAFT · PENDING VERIFICATION and remain inactive until the District Epidemiologist enters the verified guideline values (Act 342, Case Definitions for Infectious Diseases in Malaysia, current MOH guidelines) and approves them. Demo mode activates labelled demo parameters only.' : 'EpiWatch tidak mereka ambang wabak atau tempoh wajib rasmi KKM. Peraturan dibekalkan sebagai DRAF · BELUM DISAHKAN dan kekal tidak aktif sehingga Pakar Epidemiologi Daerah memasukkan nilai garis panduan yang disahkan (Akta 342, Case Definitions for Infectious Diseases in Malaysia, garis panduan KKM semasa) dan meluluskannya. Mod demo hanya mengaktifkan parameter demo berlabel.'}</Notice>
+      {mode === 'local' && can('approve_rules') && (data ?? []).some((r) => r.status !== 'active') && (
+        <Card>
+          <p className="text-[13px]">{en ? 'Template values (deadlines, cluster sizes, windows, statistical thresholds) are starting suggestions, not official values. Open each rule to adjust it, then verify & activate — or activate all at once after reviewing them.' : 'Nilai templat (tempoh, saiz kluster, tetingkap masa, ambang statistik) ialah cadangan permulaan, bukan nilai rasmi. Buka setiap peraturan untuk melaras, kemudian sahkan & aktifkan — atau aktifkan semua sekali gus selepas disemak.'}</p>
+          {!confirmAll ? (
+            <Button className="mt-3" variant="navy" onClick={() => setConfirmAll(true)}>{en ? 'Verify & activate all rules' : 'Sahkan & aktifkan semua peraturan'}</Button>
+          ) : (
+            <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[13px] dark:border-amber-800 dark:bg-amber-950/30">
+              <p>{en ? 'I confirm, as District Epidemiologist, that I have reviewed these values against the current MOH guidelines for use at PKD Segamat. The approval is recorded with my name and time.' : 'Saya mengesahkan, sebagai Pakar Epidemiologi Daerah, bahawa saya telah menyemak nilai ini berbanding garis panduan KKM semasa untuk kegunaan PKD Segamat. Kelulusan direkod bersama nama dan masa.'}</p>
+              <div className="mt-2 flex gap-2"><Button variant="navy" onClick={activateAll}>{en ? 'Confirm & activate' : 'Sahkan & aktifkan'}</Button><Button variant="secondary" onClick={() => setConfirmAll(false)}>{t('c.cancel', en ? 'Cancel' : 'Batal')}</Button></div>
+            </div>
+          )}
+        </Card>
+      )}
       {loading && !data && <Loading />}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(data ?? []).map((r) => (
