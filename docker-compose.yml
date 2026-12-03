@@ -1,0 +1,47 @@
+# EpiWatch PKD — production-style stack for APPROVED MOH infrastructure or authorised private hosting.
+# Terminate HTTPS at the approved reverse proxy / load balancer (or mount certificates, see docs/DEPLOYMENT.md).
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: epiwatch
+      POSTGRES_USER: epiwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://epiwatch:${POSTGRES_PASSWORD}@db:5432/epiwatch
+      SCHEDULER_ENABLED: "false"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  scheduler:
+    build: ./backend
+    command: ["python", "-m", "app.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://epiwatch:${POSTGRES_PASSWORD}@db:5432/epiwatch
+      SCHEDULER_ENABLED: "true"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_DATA_MODE: api
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  dbdata:
