@@ -2,13 +2,18 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, AlertCircle, BarChart3, Bell, BellRing, CalendarRange, ClipboardList, Clock, FileText, Hospital, LayoutDashboard,
-  ListChecks, LogOut, Map as MapIcon, Menu, Moon, RefreshCw, Search, Settings2, ShieldAlert, Siren, Sun, Users, X, type LucideIcon
+  ListChecks, LogOut, Map as MapIcon, Menu, Moon, RefreshCw, Search, Settings2, ShieldAlert, Siren, Sun, Upload, Users, X, type LucideIcon
 } from 'lucide-react';
-import { DATA_MODE, useApp } from '../state/app';
+import { useApp } from '../state/app';
 import { HOUR, dayName, epiWeek, fmtDateLong, klDate, klDateTime, klHourLabel, klTime } from '../lib/time';
 import { ROLE_LABEL, type Permission } from '../lib/permissions';
 import { cn } from '../lib/utils';
 import { AlertPopup } from './AlertPopup';
+
+const LOCAL_BANNER: [string, string] = [
+  'Mod Data Sebenar — data eksport eNotifikasi diproses dalam peranti ini sahaja; tiada data dihantar ke pelayan dan rekod dibuang apabila aplikasi ditutup. SULIT: jangan kongsi skrin atau eksport tanpa kebenaran.',
+  'Real-data mode — the eNotifikasi export is processed on this device only; nothing is sent to any server and records are discarded when the app is closed. CONFIDENTIAL: do not share screens or exports without authorisation.'
+];
 
 export interface NavItem { to: string; key: string; icon: LucideIcon; perm?: Permission }
 export const NAV: { group: string; items: NavItem[] }[] = [
@@ -67,7 +72,8 @@ function LiveClock() {
 }
 
 function SyncBar() {
-  const { t, sync, syncing, runSync, can } = useApp();
+  const { t, sync, syncing, runSync, can, mode, lang } = useApp();
+  const nav = useNavigate();
   const last = sync?.last_success ? Date.parse(sync.last_success.started_at) : null;
   const age = last ? (Date.now() - last) / HOUR : null;
   const fresh = sync?.stale ? 'red' : age == null ? 'grey' : age <= 6 ? 'green' : age <= 9 ? 'amber' : 'red';
@@ -76,14 +82,19 @@ function SyncBar() {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-100 px-3 py-1.5 text-[11px] dark:border-slate-800 sm:px-5">
       <span className="inline-flex items-center gap-1.5" title={t('hdr.freshness')}>
         <span className={cn('h-2 w-2 rounded-full', dot)} />
-        <span className="muted">{t('hdr.last_sync')}:</span>
+        <span className="muted">{mode === 'local' ? (lang === 'en' ? 'Data loaded' : 'Data dimuat naik') : t('hdr.last_sync')}:</span>
         <b className="tabular">{last ? `${klDateTime(last)} (${klHourLabel(last)})` : '—'}</b>
       </span>
       <span className="inline-flex items-center gap-1">
-        <span className="muted">{t('hdr.next_sync')}:</span>
+        <span className="muted">{mode === 'local' ? (lang === 'en' ? 'Next reminder' : 'Peringatan seterusnya') : t('hdr.next_sync')}:</span>
         <b className="tabular">{sync ? klHourLabel(sync.next_scheduled) : '—'}</b>
       </span>
-      {can('trigger_sync') && (
+      {mode === 'local' && can('import_data') && (
+        <button onClick={() => nav('/sync?tab=import')} className="ml-auto inline-flex items-center gap-1 rounded-md bg-teal-700 px-2.5 py-1 font-semibold text-white hover:bg-teal-800">
+          <Upload size={12} /> {lang === 'en' ? 'Load latest export' : 'Muat naik data terkini'}
+        </button>
+      )}
+      {mode !== 'local' && can('trigger_sync') && (
         <button onClick={runSync} disabled={syncing} className="ml-auto inline-flex items-center gap-1 rounded-md bg-teal-700 px-2.5 py-1 font-semibold text-white hover:bg-teal-800 disabled:opacity-60">
           <RefreshCw size={12} className={syncing ? 'animate-spin' : ''} /> {syncing ? t('hdr.syncing') : t('hdr.refresh')}
         </button>
@@ -93,7 +104,7 @@ function SyncBar() {
 }
 
 export function Layout() {
-  const { t, user, sync, can, lang, setLang, theme, setTheme, provider, setUser, activeAlerts, toast } = useApp();
+  const { t, user, sync, can, lang, setLang, theme, setTheme, provider, setUser, activeAlerts, toast, mode } = useApp();
   const [drawer, setDrawer] = useState(false);
   const [q, setQ] = useState('');
   const nav = useNavigate();
@@ -166,7 +177,8 @@ export function Layout() {
             </label>
           </form>
           <div className="ml-auto flex items-center gap-1 md:ml-2">
-            {DATA_MODE === 'demo' && <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">{t('demo.badge')}</span>}
+            {mode === 'demo' && <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold text-amber-950">{t('demo.badge')}</span>}
+            {mode === 'local' && <span className="rounded bg-teal-700 px-1.5 py-0.5 text-[10px] font-bold text-white" title={LOCAL_BANNER[lang === 'en' ? 1 : 0]}>{lang === 'en' ? 'REAL DATA' : 'DATA SEBENAR'}</span>}
             {can('view_ews') && (
               <button onClick={() => nav('/ews')} className="relative rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" title={t('hdr.alerts')}>
                 <Bell size={18} />
@@ -186,8 +198,10 @@ export function Layout() {
       </header>
 
       <div className="no-print">
-        {DATA_MODE === 'demo' && <div className="border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200 sm:px-5">{t('demo.banner')}</div>}
-        {sync?.stale && <div className="border-b border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200 sm:px-5">{t('stale.banner')} {sync.stale_reason ? `(${sync.stale_reason})` : ''}</div>}
+        {mode === 'local' && <div className="border-b border-teal-200 bg-teal-50 px-3 py-1.5 text-[11px] text-teal-900 dark:border-teal-900 dark:bg-teal-950/40 dark:text-teal-200 sm:px-5">{LOCAL_BANNER[lang === 'en' ? 1 : 0]}</div>}
+        {mode === 'demo' && <div className="border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200 sm:px-5">{t('demo.banner')}</div>}
+        {sync?.stale && mode === 'local' && <button onClick={() => nav('/sync?tab=import')} className="block w-full border-b border-amber-300 bg-amber-50 px-3 py-2 text-left text-xs font-semibold text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200 sm:px-5">⟳ {sync.stale_reason} <u>{lang === 'en' ? 'Load file' : 'Muat naik fail'}</u></button>}
+        {sync?.stale && mode !== 'local' && <div className="border-b border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200 sm:px-5">{t('stale.banner')} {sync.stale_reason ? `(${sync.stale_reason})` : ''}</div>}
       </div>
 
       <main className="mx-auto max-w-7xl px-3 pb-24 pt-4 sm:px-5 lg:pb-10">

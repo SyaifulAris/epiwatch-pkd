@@ -1,7 +1,8 @@
 import { useState, type ChangeEvent } from 'react';
-import { FileUp, RefreshCw } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Bell, FileUp, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { ImportPreview } from '../lib/types';
-import { DATA_MODE, useApp, useData } from '../state/app';
+import { useApp, useData } from '../state/app';
 import { Badge, Button, Card, Loading, Notice, Segmented, Stat } from '../components/ui';
 import { IMPORT_FIELDS } from '../data/importer';
 import { DQ_LABELS } from '../engine/derive';
@@ -16,8 +17,10 @@ const MODES: Record<string, [string, string]> = {
 };
 
 function History() {
-  const { provider, sync, can, runSync, syncing, lang, bump, notify } = useApp();
+  const { provider, sync, can, runSync, syncing, lang, bump, notify, mode } = useApp();
   const en = lang === 'en';
+  const nav = useNavigate();
+  const local = mode === 'local';
   const { data, loading } = useData(() => provider.syncRuns(), []);
   const lastFailed = sync?.last_run?.status === 'failed';
   const toggleFail = async () => {
@@ -40,12 +43,15 @@ function History() {
               <div className="text-xs">
                 <div><b>{MODES[sync.source_mode][en ? 1 : 0]}</b></div>
                 <div className="muted">{en ? 'Schedule' : 'Jadual'}: {sync.schedule.join(', ')} ({sync.timezone}) · cron: <code>0 8 * * *</code>, <code>0 13 * * *</code>, <code>0 17 * * *</code>, <code>30 23 * * *</code></div>
-                <div className="muted">{en ? 'Runs on the backend server (continues when the dashboard is closed). Overlapping jobs are prevented; failures retain the last good data.' : 'Berjalan di pelayan backend (diteruskan walaupun dashboard ditutup). Kerja bertindih dielakkan; kegagalan mengekalkan data baik terakhir.'}</div>
+                <div className="muted">{local
+                  ? (en ? 'Real-data mode on this device: each loaded eNotifikasi export counts as an update. At every slot the app shows a reminder until a newer file is loaded. Fully automatic retrieval requires the server version installed inside the MOH network with written approval (see docs/ENOTIFIKASI_INTEGRATION.md).' : 'Mod Data Sebenar dalam peranti ini: setiap fail eksport eNotifikasi yang dimuat naik dikira sebagai satu kemas kini. Pada setiap slot, aplikasi memaparkan peringatan sehingga fail lebih baharu dimuat naik. Pengambilan automatik sepenuhnya memerlukan versi pelayan dipasang dalam rangkaian KKM dengan kelulusan bertulis (lihat docs/ENOTIFIKASI_INTEGRATION.md).')
+                  : (en ? 'Runs on the backend server (continues when the dashboard is closed). Overlapping jobs are prevented; failures retain the last good data.' : 'Berjalan di pelayan backend (diteruskan walaupun dashboard ditutup). Kerja bertindih dielakkan; kegagalan mengekalkan data baik terakhir.')}</div>
               </div>
               {!sync.integration_verified && <Notice tone="amber">{en ? 'Live eNotifikasi integration has NOT been verified (connectivity, authorisation, field mapping and reconciliation pending). No claim of live integration is made.' : 'Integrasi langsung eNotifikasi BELUM disahkan (sambungan, kebenaran, pemetaan medan dan rekonsiliasi belum selesai). Tiada dakwaan integrasi langsung dibuat.'}</Notice>}
               <div className="flex flex-wrap gap-2">
-                {can('trigger_sync') && <Button onClick={runSync} disabled={syncing}><RefreshCw size={14} className={syncing ? 'animate-spin' : ''} /> {en ? 'Refresh Now' : 'Kemas Kini Sekarang'}</Button>}
-                {DATA_MODE === 'demo' && can('trigger_sync') && <Button variant="secondary" onClick={toggleFail}>{lastFailed ? (en ? 'Restore source (demo)' : 'Pulihkan sumber (demo)') : (en ? 'Simulate source failure (demo)' : 'Simulasi kegagalan sumber (demo)')}</Button>}
+                {local && can('import_data') && <Button onClick={() => nav('/sync?tab=import')}><Upload size={14} /> {en ? 'Load latest export' : 'Muat naik data terkini'}</Button>}
+                {!local && can('trigger_sync') && <Button onClick={runSync} disabled={syncing}><RefreshCw size={14} className={syncing ? 'animate-spin' : ''} /> {en ? 'Refresh Now' : 'Kemas Kini Sekarang'}</Button>}
+                {mode === 'demo' && can('trigger_sync') && <Button variant="secondary" onClick={toggleFail}>{lastFailed ? (en ? 'Restore source (demo)' : 'Pulihkan sumber (demo)') : (en ? 'Simulate source failure (demo)' : 'Simulasi kegagalan sumber (demo)')}</Button>}
               </div>
             </div>
           )}
@@ -78,8 +84,25 @@ function History() {
 }
 
 function ImportTab() {
-  const { provider, can, bump, notify, lang, t } = useApp();
+  const { provider, can, bump, notify, lang, t, mode } = useApp();
   const en = lang === 'en';
+  const nav = useNavigate();
+  const local = mode === 'local';
+  const [notif, setNotif] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'));
+  const askNotif = async () => {
+    try {
+      setNotif(await Notification.requestPermission());
+    } catch {
+      setNotif('unsupported');
+    }
+  };
+  const wipe = async () => {
+    await provider.clearLocalData?.();
+    setPv(null);
+    setDone(null);
+    bump();
+    notify(en ? 'All records removed from this device\'s memory' : 'Semua rekod dipadam daripada memori peranti ini');
+  };
   const [file, setFile] = useState<File | null>(null);
   const [pv, setPv] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,6 +131,7 @@ function ImportTab() {
       setDone(en ? `Imported: ${r.inserted} new, ${r.updated} updated, ${r.duplicates} skipped as duplicates.` : `Diimport: ${r.inserted} baharu, ${r.updated} dikemas kini, ${r.duplicates} dilangkau (berganda).`);
       setPv(null);
       bump();
+      if (local) nav('/');
     } catch (e) {
       notify((e as Error).message);
     } finally {
@@ -117,12 +141,28 @@ function ImportTab() {
   const template = () => downloadBlob(new Blob(['﻿' + toCsv([IMPORT_FIELDS.map((f) => f.label)])], { type: 'text/csv' }), 'templat-import-epiwatch.csv');
   return (
     <div className="space-y-3">
-      {DATA_MODE === 'demo' && <Notice tone="red">{en ? 'PUBLIC DEMO: do NOT upload real patient data here. Imported rows stay in this browser tab\'s memory only and are discarded on reload.' : 'DEMO AWAM: JANGAN muat naik data pesakit sebenar di sini. Rekod import kekal dalam memori tab pelayar ini sahaja dan dibuang apabila dimuat semula.'}</Notice>}
+      {local && (
+        <Card title={en ? 'How to load real eNotifikasi data' : 'Cara memuat naik data sebenar eNotifikasi'}>
+          <ol className="list-decimal space-y-1 pl-5 text-[13px]">
+            <li>{en ? 'Open eNotifikasi in your browser and sign in with YOUR OWN account (EpiWatch never asks for or stores your eNotifikasi password).' : 'Buka eNotifikasi dalam pelayar dan log masuk dengan akaun ANDA sendiri (EpiWatch tidak meminta atau menyimpan kata laluan eNotifikasi).'}</li>
+            <li>{en ? 'Open the notification list / report for PKD Segamat and export to Excel or CSV. For baselines and outbreak statistics, export at least the last 3 months (ideally 1–2 years).' : 'Buka senarai / laporan notifikasi PKD Segamat dan eksport ke Excel atau CSV. Untuk baseline dan statistik wabak, eksport sekurang-kurangnya 3 bulan terakhir (sebaiknya 1–2 tahun).'}</li>
+            <li>{en ? 'Choose the file below, check the column mapping once, then import. Several files can be loaded; records are merged by notification ID.' : 'Pilih fail di bawah, semak pemetaan lajur sekali, kemudian import. Beberapa fail boleh dimuat naik; rekod digabung mengikut ID notifikasi.'}</li>
+            <li>{en ? 'Repeat at 0800H, 1300H, 1700H and 2330H.' : 'Ulang pada 0800H, 1300H, 1700H dan 2330H.'}</li>
+          </ol>
+          <p className="mt-2 text-[11px] muted">{en ? 'Processed in this device\'s memory only. Nothing is uploaded; records disappear when the app is closed. Name, IC, phone and address columns are ignored automatically.' : 'Diproses dalam memori peranti ini sahaja. Tiada data dimuat naik; rekod hilang apabila aplikasi ditutup. Lajur nama, No. KP, telefon dan alamat diabaikan secara automatik.'}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {notif === 'default' && <Button size="sm" variant="secondary" onClick={askNotif}><Bell size={14} /> {en ? 'Allow reminder notifications' : 'Benarkan notifikasi peringatan'}</Button>}
+            {notif === 'granted' && <Badge tone="green">{en ? 'Reminder notifications on' : 'Notifikasi peringatan aktif'}</Badge>}
+            <Button size="sm" variant="secondary" onClick={wipe}><Trash2 size={14} /> {en ? 'Remove all data from this device' : 'Padam semua data dari peranti ini'}</Button>
+          </div>
+        </Card>
+      )}
+      {mode === 'demo' && <Notice tone="red">{en ? 'PUBLIC DEMO: do NOT upload real patient data here. Imported rows stay in this browser tab\'s memory only and are discarded on reload.' : 'DEMO AWAM: JANGAN muat naik data pesakit sebenar di sini. Rekod import kekal dalam memori tab pelayar ini sahaja dan dibuang apabila dimuat semula.'}</Notice>}
       <Card title={en ? 'Manual import of authorised exports (Mode C)' : 'Import manual eksport yang dibenarkan (Mod C)'} actions={<Button size="sm" variant="secondary" onClick={template}>{en ? 'CSV template' : 'Templat CSV'}</Button>}>
         <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-6 text-sm hover:border-teal-600 dark:border-slate-700">
           <FileUp className="text-teal-700" />
-          <span>{file ? file.name : en ? 'Choose .xlsx, .csv or .json' : 'Pilih fail .xlsx, .csv atau .json'}</span>
-          <input type="file" accept=".xlsx,.csv,.json" className="hidden" onChange={pick} />
+          <span>{file ? file.name : en ? 'Choose .xlsx, .xls, .csv or .json' : 'Pilih fail .xlsx, .xls, .csv atau .json'}</span>
+          <input type="file" accept=".xlsx,.xls,.csv,.json,.htm,.html,.txt" className="hidden" onChange={pick} />
         </label>
         <p className="mt-2 text-[11px] muted">{en ? 'Direct identifiers (name, IC, phone, address) are ignored and never stored. Duplicates are flagged, never silently deleted.' : 'Pengenal langsung (nama, No. KP, telefon, alamat) diabaikan dan tidak disimpan. Rekod berganda ditanda, tidak dipadam secara senyap.'}</p>
       </Card>
@@ -203,10 +243,14 @@ function AuditTab() {
   );
 }
 
+type Tab = 'history' | 'import' | 'quality' | 'audit';
 export default function SyncPage() {
   const { t, lang } = useApp();
   const en = lang === 'en';
-  const [tab, setTab] = useState<'history' | 'import' | 'quality' | 'audit'>('history');
+  const [params, setParams] = useSearchParams();
+  const q = params.get('tab');
+  const tab: Tab = q === 'import' || q === 'quality' || q === 'audit' ? q : 'history';
+  const setTab = (v: Tab) => setParams(v === 'history' ? {} : { tab: v }, { replace: true });
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
