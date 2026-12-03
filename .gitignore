@@ -6,3 +6,12 @@ __pycache__/
 *.db
 .env
 .venv/
+
+# Never commit filled integration configs, real data, exports or backups
+backend/config/*.json
+!backend/config/*.example.json
+*.dump
+*.backup
+*.sql.gz
+uploads/
+exports/
