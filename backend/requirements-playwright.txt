@@ -1,0 +1,2 @@
+# Optional — install ONLY after written approval from the eNotifikasi system administrator (Mode B).
+playwright==1.49.0
