@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, Siren } from 'lucide-react';
+import { ChevronRight, Database, Siren, Upload } from 'lucide-react';
 import type { Kpi, Scope } from '../lib/types';
 import { useApp, useData } from '../state/app';
 import { filterToParams } from '../engine/filter';
@@ -10,13 +10,35 @@ import { BarSimple, TrendChart } from '../components/charts';
 import { fmtDate } from '../lib/time';
 import { cn, fmtNum } from '../lib/utils';
 
+const CaseMap = lazy(() => import('./GisMap').then((m) => ({ default: m.CaseMap })));
+
+function DashboardMap({ scope }: { scope: Scope }) {
+  const { provider, lang, can } = useApp();
+  const en = lang === 'en';
+  const nav = useNavigate();
+  const [layer, setLayer] = useState<'points' | 'heat' | 'aggregate'>(can('view_gis_points') ? 'points' : 'aggregate');
+  const { data } = useData(() => provider.geo({ period: scope }), [scope]);
+  return (
+    <Card
+      title={en ? 'Case map (ESRI ArcGIS) — tap a point for latitude/longitude' : 'Peta kes (ESRI ArcGIS) — ketik titik untuk latitud/longitud'}
+      subtitle={data ? `${data.points.length || data.aggregates.reduce((a, x) => a + x.count, 0)} ${en ? 'mapped' : 'dipetakan'} · ${data.excluded.no_coords} ${en ? 'without coordinates' : 'tiada koordinat'}` : undefined}
+      actions={<div className="flex items-center gap-2"><Segmented value={data?.mode === 'aggregate' ? 'aggregate' : layer} onChange={(v) => data?.mode !== 'aggregate' && setLayer(v)} options={[{ value: 'points', label: en ? 'Points' : 'Titik' }, { value: 'heat', label: 'Heatmap' }, { value: 'aggregate', label: 'Mukim' }]} /><button className="text-xs font-semibold text-teal-700 underline" onClick={() => nav('/gis')}>{en ? 'Full map' : 'Peta penuh'}</button></div>}
+      bodyClass="p-0"
+    >
+      <Suspense fallback={<Loading />}>
+        <CaseMap bare data={data} layer={layer} basemap="street" buffer={500} className="h-[340px] w-full bg-slate-100 dark:bg-slate-800 sm:h-[420px]" />
+      </Suspense>
+    </Card>
+  );
+}
+
 const BORDER: Record<string, string> = {
   blue: 'border-l-blue-500', green: 'border-l-emerald-500', amber: 'border-l-amber-500', red: 'border-l-red-500',
   purple: 'border-l-violet-500', grey: 'border-l-slate-400', navy: 'border-l-navy-600'
 };
 
 export default function Dashboard() {
-  const { provider, t, can, lang } = useApp();
+  const { provider, t, can, lang, mode, sync } = useApp();
   const [scope, setScopeState] = useState<Scope>(() => (localStorage.getItem('epiwatch-scope') as Scope) || '30d');
   const setScope = (s: Scope) => {
     localStorage.setItem('epiwatch-scope', s);
@@ -46,6 +68,20 @@ export default function Dashboard() {
         </div>
       </div>
       {error && <ErrorBox error={error} />}
+      {mode === 'local' && !sync?.last_success && (
+        <div className="rounded-2xl border-2 border-dashed border-teal-600 bg-teal-50 p-5 text-center dark:bg-teal-950/30">
+          <Database className="mx-auto text-teal-700" size={28} />
+          <div className="mt-2 text-base font-bold text-teal-900 dark:text-teal-200">{en ? 'No eNotifikasi data loaded yet' : 'Belum ada data eNotifikasi'}</div>
+          <p className="mx-auto mt-1 max-w-xl text-[13px] text-slate-700 dark:text-slate-300">{en ? 'Sign in to eNotifikasi with your own account, export the PKD Segamat notification list (Excel/CSV, ideally the last 1–2 years), then load it here. Everything is computed on this device.' : 'Log masuk eNotifikasi dengan akaun anda sendiri, eksport senarai notifikasi PKD Segamat (Excel/CSV, sebaiknya 1–2 tahun terakhir), kemudian muat naik di sini. Semua pengiraan dibuat dalam peranti ini.'}</p>
+          <button onClick={() => nav('/sync?tab=import')} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"><Upload size={16} /> {en ? 'Load eNotifikasi export' : 'Muat naik eksport eNotifikasi'}</button>
+        </div>
+      )}
+      {mode === 'local' && sync?.last_success && rules.data && !rules.data.some((r) => r.status === 'active') && (
+        <Notice tone="amber">
+          {en ? 'No disease rule is active yet, so overdue/late counts and outbreak alerts are not computed. Review the rule values against current MOH guidelines and activate them.' : 'Belum ada peraturan penyakit yang aktif — kiraan tertunggak/lewat dan amaran wabak belum dikira. Semak nilai peraturan berbanding garis panduan KKM semasa dan aktifkan.'}{' '}
+          <button className="font-semibold underline" onClick={() => nav('/rules')}>{en ? 'Open rules' : 'Buka Tetapan Peraturan'}</button>
+        </Notice>
+      )}
       {loading && !data && <Loading />}
       {data && (
         <>
@@ -108,6 +144,7 @@ export default function Dashboard() {
               <TrendChart data={data.trend.map((d) => ({ ...d, date: d.date.slice(8, 10) + '/' + d.date.slice(5, 7) }))} height={250} labels={{ count: en ? 'Notifications' : 'Notifikasi', baseline: 'Baseline' }} />
             </Card>
           </div>
+          {can('view_analytics') && <DashboardMap scope={scope} />}
           {data.data_quality_score != null && (
             <Notice tone={data.data_quality_score >= 85 ? 'blue' : 'amber'}>
               {en ? 'Data quality score (scope)' : 'Skor kualiti data (skop)'}: <b>{data.data_quality_score}%</b> — {en ? 'see Synchronisation History → Data Quality for the transparent calculation.' : 'lihat Sejarah Synchronisation → Kualiti Data untuk kaedah pengiraan.'}
