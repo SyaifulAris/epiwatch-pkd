@@ -82,11 +82,12 @@ Medan berlabel **S** datang daripada sumber (eNotifikasi / import) dan tidak diu
 | facility | teks | S | Fasiliti pemberi notifikasi |
 | lab_confirmed, admitted, outcome | teks | S | Pengesahan makmal, kemasukan wad, hasil |
 | registration_status, registration_no, registered_at | teks / tarikh-masa | S/L | Status dan butiran pendaftaran |
-| investigation_status, first_action_at, assigned_officer | teks / tarikh-masa | L | Siasatan, tindakan pertama, pegawai |
+| investigation_status, first_action_at, assigned_officer | teks / tarikh-masa | S/L | Siasatan, tindakan pertama, pegawai |
 | mukim, locality, premise_category, institution | teks | S | Lokasi pada peringkat kawasan (tiada alamat penuh) |
-| lat, lng, coord_source, geocode_score | nombor / teks | S/L | Koordinat dan sumbernya (sumber, locator dalaman, centroid lokaliti) |
+| lat, lng, coord_source, geocode_confidence, geocode_verified | nombor / teks / boolean | S/L | Koordinat, sumbernya (sumber, locator dalaman, centroid lokaliti), skor keyakinan geokod dan pengesahan manual |
 | outbreak_id | teks | L | Pautan ke wabak yang disahkan |
-| dq_flags | senarai | L | Bendera kualiti data |
-| closed, notes | boolean / teks | L | Status tutup dan catatan dalaman |
+| dq_flags | senarai | L (dikira) | Bendera kualiti data, dikira semasa paparan (tidak disimpan) |
+| action_documentation, investigation_completed_at, closed, closed_at | teks / tarikh-masa / boolean | L | Dokumentasi tindakan, tarikh siasatan selesai, status tutup |
+| facility_type, assigned_unit, district | teks | S/L | Jenis fasiliti, unit pegawai, daerah |
 
 Pengenal langsung (nama, No. KP, telefon, alamat, e-mel) **tidak** disimpan.

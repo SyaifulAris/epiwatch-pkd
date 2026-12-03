@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     APP_ENV: str = "development"  # development | production
     DATABASE_URL: str = "sqlite:///./epiwatch.db"
-    AUTO_CREATE_TABLES: bool = True  # production: use `alembic upgrade head`
+    AUTO_CREATE_TABLES: bool = True  # production: run the app.migrate module
     SECRET_KEY: str = "dev-only-change-me"
     SESSION_MINUTES: int = 30
     COOKIE_SECURE: bool = True
@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     ENOTIFIKASI_API_TOKEN: str = ""
     ENOTIFIKASI_API_NOTIFICATIONS_PATH: str = ""  # never guessed; supplied by the system administrator
     ENOTIFIKASI_SELECTORS_FILE: str = ""  # Mode B — verified page selectors (JSON)
-    ENOTIFIKASI_FIELD_MAP_FILE: str = ""  # source column -> EpiWatch field (JSON)
+    ENOTIFIKASI_FIELD_MAP_FILE: str = ""  # EpiWatch field -> exact source column name (JSON)
     ENOTIFIKASI_LOCKOUT_HOURS: int = 24
 
     GEOCODER_URL: str = ""  # ArcGIS Enterprise / internal locator .../GeocodeServer
