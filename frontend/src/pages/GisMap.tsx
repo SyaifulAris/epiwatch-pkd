@@ -3,7 +3,7 @@
  * mukim aggregates. No address or coordinate is sent to any geocoding service from the browser.
  */
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import type { PeriodKey } from '../lib/types';
+import type { GeoResult, PeriodKey } from '../lib/types';
 import { useApp, useData } from '../state/app';
 import { Card, Notice, Segmented, Select } from '../components/ui';
 import { PALETTE } from '../components/charts';
@@ -36,16 +36,13 @@ function loadArcGIS(): Promise<void> {
 }
 const amd = (mods: string[]) => new Promise<any[]>((res, rej) => window.require!(mods, (...m: any[]) => res(m), rej));
 
-export default function GisMap() {
-  const { provider, t, lang, can } = useApp();
+type Layer = 'points' | 'heat' | 'aggregate';
+interface MapProps { data: GeoResult | undefined; layer: Layer; basemap: 'street' | 'satellite'; buffer: number; boundary?: File | null; className?: string; bare?: boolean }
+
+/** ESRI map of case points (lat/lng popups), heatmap or mukim aggregates, with potential-outbreak buffers. */
+export function CaseMap({ data, layer, basemap, buffer, boundary, className, bare }: MapProps) {
+  const { lang } = useApp();
   const en = lang === 'en';
-  const [period, setPeriod] = useState<PeriodKey>('30d');
-  const [disease, setDisease] = useState('');
-  const [layer, setLayer] = useState<'points' | 'heat' | 'aggregate'>(can('view_gis_points') ? 'points' : 'aggregate');
-  const [basemap, setBasemap] = useState<'street' | 'satellite'>('street');
-  const [buffer, setBuffer] = useState(500);
-  const { data } = useData(() => provider.geo({ period, disease: disease || undefined }), [period, disease]);
-  const rules = useData(() => provider.listRules(), []);
   const el = useRef<HTMLDivElement>(null);
   const view = useRef<any>(null);
   const M = useRef<any>(null);
@@ -142,14 +139,39 @@ export default function GisMap() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, data, layer, basemap, buffer]);
 
-  const onBoundary = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
+  useEffect(() => {
     const m = M.current;
-    if (!f || !m) return;
-    const url = URL.createObjectURL(f);
+    if (!ready || !m || !boundary) return;
+    const url = URL.createObjectURL(boundary);
     m.map.layers.filter((l: any) => l.id === 'bnd').forEach((l: any) => m.map.remove(l));
-    m.map.add(new m.GeoJSONLayer({ id: 'bnd', url, title: f.name, renderer: { type: 'simple', symbol: { type: 'simple-fill', color: [0, 0, 0, 0], outline: { color: [11, 37, 69, 0.9], width: 1.6 } } } }), 0);
-  };
+    m.map.add(new m.GeoJSONLayer({ id: 'bnd', url, title: boundary.name, renderer: { type: 'simple', symbol: { type: 'simple-fill', color: [0, 0, 0, 0], outline: { color: [11, 37, 69, 0.9], width: 1.6 } } } }), 0);
+  }, [ready, boundary]);
+
+  return (
+    <div className={bare ? 'overflow-hidden' : 'card overflow-hidden'}>
+      {err && <Notice tone="red" className="m-2">{err}</Notice>}
+      <div ref={el} className={className ?? 'h-[60vh] min-h-[360px] w-full bg-slate-100 dark:bg-slate-800'} />
+      <div className="flex flex-wrap gap-3 border-t border-slate-100 px-3 py-2 text-[11px] dark:border-slate-800">
+        {diseases.map((d) => <span key={d} className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(d) }} />{data?.points.find((p) => p.disease === d)?.disease_name}</span>)}
+        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border-2 border-slate-500 bg-white" />{en ? 'approximate (locality centroid)' : 'anggaran (centroid lokaliti)'}</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2.5 w-4 border border-dashed border-red-600 bg-red-500/10" />{en ? 'potential outbreak location (buffer)' : 'lokasi kemungkinan wabak (penampan)'}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function GisMap() {
+  const { provider, t, lang, can, mode } = useApp();
+  const en = lang === 'en';
+  const [period, setPeriod] = useState<PeriodKey>('30d');
+  const [disease, setDisease] = useState('');
+  const [layer, setLayer] = useState<Layer>(can('view_gis_points') ? 'points' : 'aggregate');
+  const [basemap, setBasemap] = useState<'street' | 'satellite'>('street');
+  const [buffer, setBuffer] = useState(500);
+  const [boundary, setBoundary] = useState<File | null>(null);
+  const { data } = useData(() => provider.geo({ period, disease: disease || undefined }), [period, disease]);
+  const rules = useData(() => provider.listRules(), []);
+  const onBoundary = (e: ChangeEvent<HTMLInputElement>) => setBoundary(e.target.files?.[0] ?? null);
 
   return (
     <div className="space-y-3">
@@ -175,15 +197,7 @@ export default function GisMap() {
           </label>
         </div>
       </Card>
-      {err && <Notice tone="red">{err}</Notice>}
-      <div className="card overflow-hidden">
-        <div ref={el} className="h-[60vh] min-h-[360px] w-full bg-slate-100 dark:bg-slate-800" />
-        <div className="flex flex-wrap gap-3 border-t border-slate-100 px-3 py-2 text-[11px] dark:border-slate-800">
-          {diseases.map((d) => <span key={d} className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colorOf(d) }} />{data?.points.find((p) => p.disease === d)?.disease_name}</span>)}
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border-2 border-slate-500 bg-white" />{en ? 'approximate (locality centroid)' : 'anggaran (centroid lokaliti)'}</span>
-          <span className="inline-flex items-center gap-1"><span className="h-2.5 w-4 border border-dashed border-red-600 bg-red-500/10" />{en ? 'potential outbreak location (buffer)' : 'lokasi kemungkinan wabak (penampan)'}</span>
-        </div>
-      </div>
+      <CaseMap data={data} layer={layer} basemap={basemap} buffer={buffer} boundary={boundary} />
       {data && (
         <div className="grid gap-3 lg:grid-cols-2">
           <Card title={en ? 'Mapping completeness' : 'Kelengkapan pemetaan'}>
@@ -210,7 +224,7 @@ export default function GisMap() {
           </Card>
         </div>
       )}
-      <Notice tone="grey">{en ? 'Production: use ArcGIS Enterprise or an approved internally hosted locator. Do not send identifiable addresses or patient-level coordinates to external GIS services unless authorised under the MOH data governance framework. Demo coordinates are synthetic.' : 'Produksi: gunakan ArcGIS Enterprise atau locator dalaman yang diluluskan. Jangan hantar alamat atau koordinat pesakit ke perkhidmatan GIS luar tanpa kebenaran di bawah rangka kerja tadbir urus data KKM. Koordinat demo adalah sintetik.'}</Notice>
+      <Notice tone="grey">{en ? 'Production: use ArcGIS Enterprise or an approved internally hosted locator. Do not send identifiable addresses or patient-level coordinates to external GIS services unless authorised under the MOH data governance framework. Demo coordinates are synthetic.' : 'Produksi: gunakan ArcGIS Enterprise atau locator dalaman yang diluluskan. Jangan hantar alamat atau koordinat pesakit ke perkhidmatan GIS luar tanpa kebenaran di bawah rangka kerja tadbir urus data KKM. Koordinat demo adalah sintetik.'}{mode === 'local' ? (en ? ' Real-data mode: coordinates come from your export and are drawn inside your browser; only map tiles are downloaded from Esri/OpenStreetMap — case coordinates are not sent to them.' : ' Mod Data Sebenar: koordinat diambil daripada fail eksport anda dan dilukis dalam pelayar; hanya jubin peta dimuat turun dari Esri/OpenStreetMap — koordinat kes tidak dihantar kepada mereka.') : ''}</Notice>
     </div>
   );
 }
