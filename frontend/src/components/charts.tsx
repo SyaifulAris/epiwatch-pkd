@@ -14,7 +14,7 @@ export function BarSimple({ data, x = 'label', y = 'count', height = 240, horizo
           <XAxis type="number" tick={AXIS} allowDecimals={false} />
           <YAxis type="category" dataKey={x} tick={AXIS} width={130} interval={0} />
           <Tooltip {...TIP} />
-          <Bar dataKey={y} name={name} fill={color} radius={[0, 4, 4, 0]} />
+          <Bar isAnimationActive={false} dataKey={y} name={name} fill={color} radius={[0, 4, 4, 0]} />
         </BarChart>
       </ResponsiveContainer>
     );
@@ -26,7 +26,7 @@ export function BarSimple({ data, x = 'label', y = 'count', height = 240, horizo
         <XAxis dataKey={x} tick={AXIS} interval={0} angle={data.length > 6 ? -30 : 0} textAnchor={data.length > 6 ? 'end' : 'middle'} height={data.length > 6 ? 56 : 28} />
         <YAxis tick={AXIS} allowDecimals={false} />
         <Tooltip {...TIP} />
-        <Bar dataKey={y} name={name} fill={color} radius={[4, 4, 0, 0]} />
+        <Bar isAnimationActive={false} dataKey={y} name={name} fill={color} radius={[4, 4, 0, 0]} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -41,9 +41,9 @@ export function TrendChart({ data, x = 'date', height = 240, labels }: { data: R
         <YAxis tick={AXIS} allowDecimals={false} />
         <Tooltip {...TIP} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        <Bar dataKey="count" name={labels.count} fill="#2563eb" radius={[3, 3, 0, 0]} />
-        {labels.rolling && <Line type="monotone" dataKey="rolling7" name={labels.rolling} stroke="#d97706" strokeWidth={2} dot={false} />}
-        {labels.baseline && <Line type="monotone" dataKey="baseline" name={labels.baseline} stroke="#0f766e" strokeWidth={2} strokeDasharray="5 4" dot={false} />}
+        <Bar isAnimationActive={false} dataKey="count" name={labels.count} fill="#2563eb" radius={[3, 3, 0, 0]} />
+        {labels.rolling && <Line isAnimationActive={false} type="monotone" dataKey="rolling7" name={labels.rolling} stroke="#d97706" strokeWidth={2} dot={false} />}
+        {labels.baseline && <Line isAnimationActive={false} type="monotone" dataKey="baseline" name={labels.baseline} stroke="#0f766e" strokeWidth={2} strokeDasharray="5 4" dot={false} />}
       </ComposedChart>
     </ResponsiveContainer>
   );
@@ -58,7 +58,7 @@ export function StackedBars({ data, keys, x, height = 260 }: { data: Record<stri
         <YAxis tick={AXIS} allowDecimals={false} />
         <Tooltip {...TIP} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        {keys.map((k, i) => <Bar key={k.key} dataKey={k.key} name={k.label} stackId="a" fill={PALETTE[i % PALETTE.length]} />)}
+        {keys.map((k, i) => <Bar isAnimationActive={false} key={k.key} dataKey={k.key} name={k.label} stackId="a" fill={PALETTE[i % PALETTE.length]} />)}
       </BarChart>
     </ResponsiveContainer>
   );
@@ -73,7 +73,7 @@ export function LineMulti({ data, lines, x, height = 240, unit }: { data: Record
         <YAxis tick={AXIS} unit={unit} />
         <Tooltip {...TIP} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        {lines.map((l, i) => <Line key={l.key} type="monotone" dataKey={l.key} name={l.label} stroke={l.color ?? PALETTE[i]} strokeWidth={2} strokeDasharray={l.dashed ? '5 4' : undefined} connectNulls dot={{ r: 2 }} />)}
+        {lines.map((l, i) => <Line isAnimationActive={false} key={l.key} type="monotone" dataKey={l.key} name={l.label} stroke={l.color ?? PALETTE[i]} strokeWidth={2} strokeDasharray={l.dashed ? '5 4' : undefined} connectNulls dot={{ r: 2 }} />)}
       </LineChart>
     </ResponsiveContainer>
   );
@@ -88,7 +88,7 @@ export function GroupedBars({ data, keys, x, height = 240 }: { data: Record<stri
         <YAxis tick={AXIS} allowDecimals={false} />
         <Tooltip {...TIP} />
         <Legend wrapperStyle={{ fontSize: 11 }} />
-        {keys.map((k, i) => <Bar key={k.key} dataKey={k.key} name={k.label} fill={k.color ?? PALETTE[i]} radius={[3, 3, 0, 0]} />)}
+        {keys.map((k, i) => <Bar isAnimationActive={false} key={k.key} dataKey={k.key} name={k.label} fill={k.color ?? PALETTE[i]} radius={[3, 3, 0, 0]} />)}
       </BarChart>
     </ResponsiveContainer>
   );

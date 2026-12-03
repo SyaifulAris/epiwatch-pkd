@@ -25,4 +25,6 @@ body { -webkit-tap-highlight-color: transparent; }
   .print-area { box-shadow: none !important; border: none !important; padding: 0 !important; }
   body { background: #fff !important; color: #000 !important; }
   main { padding: 0 !important; }
+  aside, header, nav { display: none !important; }
+  .lg\:pl-64 { padding-left: 0 !important; }
 }
