@@ -5,14 +5,25 @@
 
 > **Sistem sokongan keputusan tambahan.** EpiWatch PKD tidak menggantikan sistem rasmi eNotifikasi KKM dan tidak mengisytiharkan wabak secara automatik. Amaran awal ialah isyarat surveilans yang memerlukan verifikasi oleh pegawai kesihatan awam yang diberi kuasa.
 
-## Demo (iPhone & Android)
+## Aplikasi (iPhone & Android)
 
 **https://syaifularis.github.io/epiwatch-pkd/**
 
-- Semua rekod dalam demo adalah **DATA SINTETIK** (dijana dalam pelayar). Tiada data pesakit sebenar.
-- Pilih peranan (Pakar Epidemiologi, MO CDC, PPKA, PKD, Pentadbir Sistem) untuk melihat kawalan akses berasaskan peranan.
+### Mod Data Sebenar (eNotifikasi)
+
+1. Log masuk eNotifikasi dengan akaun anda sendiri dan eksport senarai notifikasi PKD Segamat (Excel/CSV; sebaiknya 1–2 tahun untuk baseline).
+2. Buka aplikasi → **Mula — Data Sebenar** → muat naik fail. Dashboard, pop-up kemungkinan wabak, kes belum daftar / belum tindakan / tertunggak, laporan harian BM dan peta ESRI (latitud/longitud setiap kes) dikira serta-merta.
+3. Kali pertama: Pakar Epidemiologi menyemak dan mengaktifkan peraturan penyakit (menu Tetapan Surveillance Rules).
+4. Ulang muat naik pada 0800H, 1300H, 1700H dan 2330H — aplikasi memaparkan peringatan apabila slot berlalu.
+
+Data diproses **dalam peranti itu sahaja**: tiada rekod dihantar ke GitHub atau mana-mana pelayan, tiada rekod disimpan dalam storan pelayar, dan data dibuang apabila aplikasi ditutup. Lajur nama, No. KP, telefon dan alamat diabaikan secara automatik. EpiWatch tidak meminta atau menyimpan kata laluan eNotifikasi.
+
+Penarikan automatik terus dari eNotifikasi 4 kali sehari memerlukan versi pelayan (backend) dipasang dalam rangkaian KKM dengan kelulusan bertulis pentadbir eNotifikasi — lihat [docs/ENOTIFIKASI_INTEGRATION.md](docs/ENOTIFIKASI_INTEGRATION.md).
+
+### Mod Demo / latihan
+
+- Rekod **DATA SINTETIK** dijana dalam pelayar; pilih peranan (Pakar Epidemiologi, MO CDC, PPKA, PKD, Pentadbir Sistem) untuk melihat kawalan akses.
 - Pasang sebagai aplikasi pada skrin utama: lihat [docs/PWA_INSTALL.md](docs/PWA_INSTALL.md).
-- **Jangan muat naik data pesakit sebenar ke versi demo awam ini.**
 
 ## Status pelaksanaan
 
@@ -29,7 +40,7 @@
 | Eksport Excel/CSV/PDF dengan kawalan peranan & log audit | Siap |
 | Backend FastAPI + PostgreSQL/PostGIS, RBAC 5 peranan, CSRF, sesi tamat, kunci akaun, MFA (TOTP) | Siap |
 | Penjadual 0800H, 1300H, 1700H, 2330H (Asia/Kuala_Lumpur) di pelayan | Siap |
-| Mod D (demo) & Mod C (import Excel/CSV/JSON) | Siap |
+| Mod D (demo), Mod C (import Excel/CSV/JSON/HTML-xls) & Mod Data Sebenar dalam peranti | Siap |
 | Mod A (API rasmi) | Adapter sedia — **menunggu endpoint, token & pemetaan medan rasmi** |
 | Mod B (automasi baca-sahaja Playwright) | Adapter berkawal — **TIDAK aktif tanpa kelulusan bertulis pentadbir eNotifikasi** |
 | Integrasi langsung eNotifikasi | **Belum disahkan** (sambungan, kebenaran, pemetaan medan & rekonsiliasi) |
