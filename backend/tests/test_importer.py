@@ -38,3 +38,36 @@ def test_html_xls_export():
     r1, r2 = pv["records"]
     assert (r1["lat"], r1["lng"], r1["mukim"], r1["registration_status"], r1["action_documentation"]) == (2.3851, 103.0213, "Labis", "pending", "no_documented")
     assert (r2["disease"], r2["locality"], r2["registration_status"], r2["investigation_status"], r2["action_documentation"]) == ("HFMD", "Kg. Paya Jakas", "rejected", "in_progress", "documented")
+
+
+def test_enotifikasi_xls_export():
+    """Binary .xls with eNotifikasi column codes (synthetic values) is read and mapped without manual mapping."""
+    import datetime
+    import io
+
+    import xlwt
+
+    wb = xlwt.Workbook()
+    ws = wb.add_sheet("S")
+    cols = ["NofNo", "NofSt", "NofDt", "DiagTypCd", "ICDCd1", "RsdMukimCd", "RsdLatitud", "RsdLngitud", "RsdCountyCd", "RegNofDt", "PatAdmDt", "Gdr"]
+    for c, h in enumerate(cols):
+        ws.write(0, c, h)
+    dfmt = xlwt.easyxf(num_format_str="dd/mm/yyyy hh:mm")
+    t = datetime.datetime(2026, 12, 3, 14, 35)
+    rows = [["N1", "NEW", t, "", "A90", "06", 2.3851, 103.0213, "0108", "", "", "L"],
+            ["N2", "NOF", t, "HFMD", "B08.4", "02", 2.5531, 102.7642, "0108", t, t, "P"],
+            ["N3", "IGN", t, "XYZ", "A27.9", "01", "", "", "0108", t, "", "P"]]
+    for r, row in enumerate(rows, 1):
+        for c, v in enumerate(row):
+            ws.write(r, c, v, dfmt) if isinstance(v, datetime.datetime) else ws.write(r, c, v)
+    buf = io.BytesIO()
+    wb.save(buf)
+    cols_, data = read_table("abc-download.xls", buf.getvalue())
+    m = auto_map(cols_)
+    assert m["notification_id"] == "NofNo" and m["icd10"] == "ICDCd1" and m["lat"] == "RsdLatitud"
+    pv = build_preview("abc-download.xls", cols_, data, m, set(), "Segamat")
+    assert pv["valid"] == 3, pv["errors"]
+    r1, r2, r3 = pv["records"]
+    assert r1["notified_at"] == "2026-12-03T14:35:00+08:00" and r1["disease"] == "DENGUE" and r1["registration_status"] == "pending" and r1["action_documentation"] == "no_documented"
+    assert r2["disease"] == "HFMD" and r2["registration_status"] == "pending" and r2["action_documentation"] == "documented" and r2["admitted"] is True and r2["sex"] == "F"
+    assert r3["disease"] == "LEPTO" and r3["registration_status"] == "rejected" and r3["lat"] is None

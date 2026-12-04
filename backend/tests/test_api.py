@@ -1,6 +1,6 @@
 from app.db import SessionLocal
 from app.epiweek import KL
-from app.models import Case, SyncRun, User
+from app.models import Alert, Case, SyncRun, User
 from app.security import hash_password
 from app.services import sync as sync_mod
 from app.services.reports import build_daily
@@ -24,9 +24,23 @@ def test_role_based_access(client):
     assert client.get("/api/users").status_code == 200
 
 
+def _fresh_alert_id() -> str:
+    """A 'new' alert independent of the time of day the suite runs (synthetic data depends on the current slot)."""
+    with SessionLocal() as db:
+        with db.begin():
+            case_ids = [c.id for c in db.query(Case).limit(3)]
+            data = {"id": "test-alert", "code": "EWS-TEST-001", "disease": "HFMD", "disease_name": "HFMD", "severity": "high", "status": "new",
+                    "method": "rule_cluster", "rule_code": "HFMD", "trigger": "ujian", "group_key": "test", "locality": None, "mukim": None,
+                    "case_ids": case_ids, "case_count": len(case_ids), "window_hours": 48, "detected_at": "2026-01-01T00:00:00+08:00",
+                    "updated_at": "2026-01-01T00:00:00+08:00", "evidence": [], "recommended_actions": [], "assigned_officer": None, "outbreak_id": None,
+                    "new_cases_since_review": 0, "center": None, "demo_rule": True, "events": []}
+            db.merge(Alert(id="test-alert", status="new", disease="HFMD", data=data))
+    return "test-alert"
+
+
 def test_only_epidemiologist_confirms_outbreak(client):
     h = login(client, "cdc.demo")
-    a = next(x for x in client.get("/api/alerts").json() if x["status"] == "new")
+    a = {"id": _fresh_alert_id()}
     assert client.post(f"/api/alerts/{a['id']}/transition", json={"to": "acknowledged"}, headers=h).status_code == 200
     assert client.post(f"/api/alerts/{a['id']}/transition", json={"to": "under_verification"}, headers=h).status_code == 200
     assert client.post(f"/api/alerts/{a['id']}/transition", json={"to": "confirmed"}, headers=h).status_code == 403
@@ -47,7 +61,11 @@ def test_dashboard_counts_reconcile_with_case_listing(client):
 
 def test_workflow_is_local_and_audited(client):
     h = login(client, "epid.demo")
-    c = client.get("/api/cases", params={"status": "pending_registration"}).json()["items"][0]
+    with SessionLocal() as db:
+        with db.begin():
+            row = db.query(Case).filter(Case.registration_status != "duplicate").first()
+            row.registration_status, row.local_fields = "pending", []
+    c = {"id": row.id}
     r = client.patch(f"/api/cases/{c['id']}/workflow", json={"registration_status": "registered", "note": "disemak"}, headers=h).json()
     assert r["registration_status"] == "registered" and "registration_status" in r["local_fields"] and r["notes"][-1]["note"] == "disemak"
 
