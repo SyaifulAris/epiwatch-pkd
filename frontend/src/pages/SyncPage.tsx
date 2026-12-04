@@ -4,7 +4,7 @@ import { Bell, FileUp, RefreshCw, Trash2, Upload } from 'lucide-react';
 import type { ImportPreview } from '../lib/types';
 import { useApp, useData } from '../state/app';
 import { Badge, Button, Card, Loading, Notice, Segmented, Stat } from '../components/ui';
-import { IMPORT_FIELDS } from '../data/importer';
+import { IMPORT_FIELDS, type PreviewWithSummary } from '../data/importer';
 import { DQ_LABELS } from '../engine/derive';
 import { klDateTime, klHourLabel } from '../lib/time';
 import { downloadBlob, toCsv } from '../lib/utils';
@@ -189,6 +189,19 @@ function ImportTab() {
               <Stat label={en ? 'Duplicates in file' : 'Berganda dalam fail'} value={pv.duplicates_in_file} tone="amber" /><Stat label={en ? 'Already in database' : 'Sudah wujud'} value={pv.duplicates_existing} tone="amber" />
             </div>
             {pv.errors.length > 0 && <div className="mt-3 max-h-40 overflow-auto rounded-lg bg-amber-50 p-2 text-xs dark:bg-amber-950/30">{pv.errors.slice(0, 200).map((e, i) => <div key={i}>{en ? 'Row' : 'Baris'} {e.row} · {e.field}: {e.message}</div>)}</div>}
+            {(pv as PreviewWithSummary).column_summary && (
+              <details className="mt-3 rounded-lg border border-slate-200 p-2 text-xs dark:border-slate-700">
+                <summary className="cursor-pointer font-semibold">{en ? 'Column value summary (aggregate counts, to check status codes)' : 'Ringkasan nilai lajur (kiraan agregat, untuk semak kod status)'}</summary>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {(pv as PreviewWithSummary).column_summary!.map((c) => (
+                    <div key={c.column} className="rounded border border-slate-100 p-2 dark:border-slate-800" data-colsum={c.column}>
+                      <div className="font-semibold">{c.column} <span className="muted">· {c.filled}/{pv.total} {en ? 'filled' : 'berisi'} · {c.distinct} {en ? 'distinct' : 'nilai unik'}</span></div>
+                      {c.values ? <div className="muted">{c.values.map(([v, n]) => `${v} (${n})`).join(' · ')}</div> : <div className="muted">{en ? 'many distinct values' : 'banyak nilai unik'}</div>}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
             <div className="mt-3 overflow-x-auto">
               <table className="min-w-full text-xs"><thead><tr><th className="th">ID</th><th className="th">{t('c.disease')}</th><th className="th">{t('df.notification')}</th><th className="th">Mukim</th><th className="th">{t('c.locality')}</th><th className="th">{t('c.status')}</th></tr></thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{pv.sample.map((r) => <tr key={r.notification_id}><td className="td">{r.notification_id}</td><td className="td">{r.disease}</td><td className="td">{klDateTime(r.notified_at ?? null)}</td><td className="td">{r.mukim ?? '—'}</td><td className="td">{r.locality ?? '—'}</td><td className="td">{r.registration_status}</td></tr>)}</tbody>

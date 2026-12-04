@@ -1,36 +1,39 @@
 // Mode C — manual import of authorised exports (CSV / Excel / JSON) with column mapping, validation and duplicate detection.
+// Recognises the eNotifikasi "Muat Turun Fail" export directly (.xls BIFF8, column codes such as NofNo, DiagTypCd, RsdLatitud).
 import type { CaseClass, CaseRecord, ImportError, ImportPreview, InvStatus, RegStatus, Sex } from '../lib/types';
 import { hashString } from '../lib/utils';
+import { readXls } from './xls';
 
 export interface FieldDef { key: string; label: string; required?: boolean; synonyms: string[] }
 export const IMPORT_FIELDS: FieldDef[] = [
-  { key: 'notification_id', label: 'ID notifikasi', required: true, synonyms: ['notification id', 'notification_id', 'id notifikasi', 'no notifikasi', 'no. notifikasi', 'notif id', 'no. rujukan notifikasi', 'no rujukan', 'no. rujukan', 'nombor notifikasi', 'id kes', 'no. kes', 'no kes'] },
-  { key: 'disease', label: 'Penyakit', required: true, synonyms: ['disease', 'penyakit', 'nama penyakit', 'diagnosis penyakit', 'jenis penyakit', 'diagnosis'] },
-  { key: 'notified_at', label: 'Tarikh/masa notifikasi', required: true, synonyms: ['tarikh notifikasi', 'notification date', 'masa notifikasi', 'date notified', 'tarikh dan masa notifikasi', 'notified_at', 'tarikh/masa notifikasi', 'tkh notifikasi', 'tarikh notifikasi dibuat', 'tarikh lapor', 'tarikh laporan'] },
-  { key: 'case_classification', label: 'Klasifikasi kes', synonyms: ['klasifikasi', 'klasifikasi kes', 'case classification', 'classification', 'status kes'] },
-  { key: 'age', label: 'Umur', synonyms: ['umur', 'age'] },
-  { key: 'sex', label: 'Jantina', synonyms: ['jantina', 'sex', 'gender'] },
-  { key: 'nationality', label: 'Warganegara', synonyms: ['warganegara', 'kewarganegaraan', 'nationality'] },
-  { key: 'onset_date', label: 'Tarikh onset', synonyms: ['tarikh onset', 'onset', 'date of onset', 'onset date', 'tarikh mula sakit'] },
-  { key: 'diagnosis_date', label: 'Tarikh diagnosis', synonyms: ['tarikh diagnosis', 'diagnosis date', 'date of diagnosis'] },
-  { key: 'received_at', label: 'Tarikh/masa diterima', synonyms: ['tarikh terima', 'tarikh diterima', 'date received', 'masa terima', 'received_at', 'tarikh terima notifikasi'] },
-  { key: 'facility', label: 'Fasiliti pemberi notifikasi', synonyms: ['fasiliti', 'facility', 'notifying facility', 'fasiliti pemberi notifikasi', 'nama fasiliti', 'fasiliti notifikasi', 'hospital/klinik', 'tempat notifikasi'] },
-  { key: 'lab_confirmed', label: 'Pengesahan makmal', synonyms: ['pengesahan makmal', 'lab confirmed', 'makmal', 'lab'] },
-  { key: 'admitted', label: 'Dimasukkan wad', synonyms: ['dimasukkan wad', 'kemasukan wad', 'admitted', 'admission'] },
-  { key: 'outcome', label: 'Hasil', synonyms: ['outcome', 'hasil', 'status akhir'] },
-  { key: 'registration_status', label: 'Status pendaftaran', synonyms: ['status pendaftaran', 'status daftar', 'registration status'] },
+  { key: 'notification_id', label: 'ID notifikasi', required: true, synonyms: ['notification id', 'notification_id', 'id notifikasi', 'no notifikasi', 'no. notifikasi', 'notif id', 'no. rujukan notifikasi', 'no rujukan', 'no. rujukan', 'nombor notifikasi', 'id kes', 'no. kes', 'no kes', 'nofno'] },
+  { key: 'disease', label: 'Penyakit', required: true, synonyms: ['disease', 'penyakit', 'nama penyakit', 'diagnosis penyakit', 'jenis penyakit', 'diagnosis', 'diagtypcd'] },
+  { key: 'icd10', label: 'Kod ICD-10', synonyms: ['icdcd1', 'icd10', 'kod icd', 'icd'] },
+  { key: 'notified_at', label: 'Tarikh/masa notifikasi', required: true, synonyms: ['tarikh notifikasi', 'notification date', 'masa notifikasi', 'date notified', 'tarikh dan masa notifikasi', 'notified_at', 'tarikh/masa notifikasi', 'tkh notifikasi', 'tarikh notifikasi dibuat', 'tarikh lapor', 'tarikh laporan', 'nofdt'] },
+  { key: 'case_classification', label: 'Klasifikasi kes', synonyms: ['klasifikasi', 'klasifikasi kes', 'case classification', 'classification', 'status kes', 'diagst'] },
+  { key: 'age', label: 'Umur', synonyms: ['umur', 'age', 'ageinyr'] },
+  { key: 'sex', label: 'Jantina', synonyms: ['jantina', 'sex', 'gender', 'gdr'] },
+  { key: 'nationality', label: 'Warganegara', synonyms: ['warganegara', 'kewarganegaraan', 'nationality', 'resdnst'] },
+  { key: 'onset_date', label: 'Tarikh onset', synonyms: ['tarikh onset', 'onset', 'date of onset', 'onset date', 'tarikh mula sakit', 'diagonsetdt'] },
+  { key: 'diagnosis_date', label: 'Tarikh diagnosis', synonyms: ['tarikh diagnosis', 'diagnosis date', 'date of diagnosis', 'diagdt'] },
+  { key: 'received_at', label: 'Tarikh/masa diterima', synonyms: ['tarikh terima', 'tarikh diterima', 'date received', 'masa terima', 'received_at', 'tarikh terima notifikasi', 'nofformrecvdt'] },
+  { key: 'facility', label: 'Fasiliti pemberi notifikasi', synonyms: ['fasiliti', 'facility', 'notifying facility', 'fasiliti pemberi notifikasi', 'nama fasiliti', 'fasiliti notifikasi', 'hospital/klinik', 'tempat notifikasi', 'faccd'] },
+  { key: 'lab_confirmed', label: 'Pengesahan makmal', synonyms: ['pengesahan makmal', 'lab confirmed', 'makmal', 'lab', 'labtstind'] },
+  { key: 'admitted', label: 'Dimasukkan wad', synonyms: ['dimasukkan wad', 'kemasukan wad', 'admitted', 'admission', 'patadmdt'] },
+  { key: 'outcome', label: 'Hasil', synonyms: ['outcome', 'hasil', 'status akhir', 'patst', 'status pesakit'] },
+  { key: 'registration_status', label: 'Status pendaftaran', synonyms: ['status pendaftaran', 'status daftar', 'registration status', 'nofst', 'jenis tindakan', 'status notifikasi'] },
   { key: 'registration_no', label: 'No. pendaftaran', synonyms: ['no pendaftaran', 'no daftar', 'no. daftar', 'registration no'] },
-  { key: 'registered_at', label: 'Tarikh daftar', synonyms: ['tarikh daftar', 'tarikh pendaftaran', 'registration date'] },
+  { key: 'registered_at', label: 'Tarikh daftar', synonyms: ['tarikh daftar', 'tarikh pendaftaran', 'registration date', 'regdt', 'tarikh daftar kes'] },
   { key: 'investigation_status', label: 'Status siasatan', synonyms: ['status siasatan', 'investigation status'] },
-  { key: 'first_action_at', label: 'Tindakan pertama', synonyms: ['tindakan pertama', 'tarikh tindakan', 'first action'] },
+  { key: 'first_action_at', label: 'Tindakan pertama', synonyms: ['tindakan pertama', 'tarikh tindakan', 'first action', 'regnofdt', 'tarikh daftar notifikasi'] },
   { key: 'assigned_officer', label: 'Pegawai', synonyms: ['pegawai', 'pegawai bertugas', 'assigned officer', 'officer'] },
   { key: 'district', label: 'Daerah', synonyms: ['daerah', 'district', 'pkd', 'daerah kesihatan'] },
-  { key: 'mukim', label: 'Mukim', synonyms: ['mukim', 'subdistrict'] },
-  { key: 'locality', label: 'Lokaliti', synonyms: ['lokaliti', 'locality', 'kawasan'] },
+  { key: 'mukim', label: 'Mukim', synonyms: ['mukim', 'subdistrict', 'rsdmukimcd'] },
+  { key: 'locality', label: 'Lokaliti', synonyms: ['lokaliti', 'locality', 'kawasan', 'rsdlokalcd'] },
   { key: 'premise_category', label: 'Kategori premis', synonyms: ['kategori premis', 'premis', 'premise category', 'premise'] },
   { key: 'institution', label: 'Institusi', synonyms: ['institusi', 'nama institusi', 'institution'] },
-  { key: 'lat', label: 'Latitud', synonyms: ['latitud', 'latitude', 'lat'] },
-  { key: 'lng', label: 'Longitud', synonyms: ['longitud', 'longitude', 'lng', 'lon', 'long'] },
+  { key: 'lat', label: 'Latitud', synonyms: ['latitud', 'latitude', 'lat', 'rsdlatitud'] },
+  { key: 'lng', label: 'Longitud', synonyms: ['longitud', 'longitude', 'lng', 'lon', 'long', 'rsdlngitud'] },
   { key: 'coordinates', label: 'Koordinat GPS (lat, lng dalam satu lajur)', synonyms: ['koordinat', 'coordinates', 'gps', 'koordinat gps', 'lokasi gps', 'latlong', 'lat long', 'lat/long'] }
 ];
 
@@ -75,7 +78,15 @@ const DISEASE_MAP: [RegExp, string][] = [
   [/malaria/i, 'MALARIA'], [/kolera|cholera/i, 'CHOLERA'], [/tifoid|typhoid|kepialu/i, 'TYPHOID'], [/difter|diphther/i, 'DIPHTHERIA'],
   [/rabies/i, 'RABIES'], [/hepatitis ?a\b|hep ?a\b/i, 'HEPA'], [/meningo/i, 'MENINGO'], [/\bafp\b|flaccid/i, 'AFP'], [/\bili\b|influenza/i, 'ILI_CLUSTER']
 ];
+// ICD-10 (3-character category, or 4 for HFMD) -> EpiWatch disease code
+const ICD_MAP: [RegExp, string][] = [
+  [/^A9[017]/, 'DENGUE'], [/^B084/, 'HFMD'], [/^(A05|T6[12])/, 'FOOD_POISONING'], [/^A1[5-9]/, 'TB'], [/^B05/, 'MEASLES'], [/^A37/, 'PERTUSSIS'],
+  [/^A27/, 'LEPTO'], [/^B5[0-4]/, 'MALARIA'], [/^A00/, 'CHOLERA'], [/^A01/, 'TYPHOID'], [/^A36/, 'DIPHTHERIA'], [/^A82/, 'RABIES'], [/^B15/, 'HEPA'],
+  [/^A39/, 'MENINGO'], [/^A80/, 'AFP'], [/^J(09|10|11)/, 'ILI_CLUSTER']
+];
 export function mapDisease(v: string): { code: string; matched: boolean } {
+  const icd = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (/^[A-Z]\d{2}/.test(icd)) for (const [re, code] of ICD_MAP) if (re.test(icd)) return { code, matched: true };
   for (const [re, code] of DISEASE_MAP) if (re.test(v)) return { code, matched: true };
   return { code: 'OTHER', matched: false };
 }
@@ -134,7 +145,11 @@ export const regStatus = (v: unknown, mapped: boolean): RegStatus => {
   const s = String(v ?? '').toLowerCase().trim();
   if (!mapped || !s) return 'unknown';
   if (/ganda|duplic/.test(s)) return 'duplicate';
-  if (/tolak|reject|bukan kes|not a case|tidak (di)?daftar|tidak sah|invalid|batal|cancel/.test(s)) return 'rejected';
+  // eNotifikasi codes: IGN = abai, CNL = batal daftar kes, REG = daftar kes, NOF = notifikasi didaftar (kes belum didaftar)
+  if (/^(ign|cnl)$/.test(s)) return 'rejected';
+  if (s === 'reg') return 'registered';
+  if (s === 'nof') return 'pending';
+  if (/tolak|reject|abai|bukan kes|not a case|tidak (di)?daftar|tidak sah|invalid|batal|cancel/.test(s)) return 'rejected';
   if (/rujuk|refer|pindah|transfer/.test(s)) return 'referred';
   if (/belum|pending|menunggu|baharu|baru|\bnew\b|draf|draft/.test(s)) return 'pending';
   if (/daftar|regist|sah/.test(s)) return 'registered';
@@ -203,7 +218,13 @@ export async function readTable(file: File): Promise<{ columns: string[]; rows: 
     const { readSheet } = await import('read-excel-file/browser');
     return withHeader((await readSheet(file)) as unknown[][]);
   }
-  if (isOle) throw new Error('Fail .xls format lama (binari) tidak dapat dibaca terus. Buka fail dalam Excel dan "Save As" .xlsx atau CSV, kemudian muat naik semula.');
+  if (isOle) {
+    try {
+      return withHeader(readXls(await file.arrayBuffer()));
+    } catch (e) {
+      throw new Error(`Fail .xls tidak dapat dibaca (${(e as Error).message}). Buka fail dalam Excel dan "Save As" .xlsx atau CSV, kemudian muat naik semula.`);
+    }
+  }
   const text = (await file.text()).replace(/^﻿/, '');
   if (name.endsWith('.json') || /^\s*[[{]/.test(text)) {
     const j = JSON.parse(text);
@@ -215,6 +236,9 @@ export async function readTable(file: File): Promise<{ columns: string[]; rows: 
   return withHeader(parseCsv(text));
 }
 
+export interface ColumnSummary { column: string; filled: number; distinct: number; values: [string, number][] | null }
+export type PreviewWithSummary = ImportPreview & { column_summary?: ColumnSummary[] };
+
 export function buildPreview(
   fileName: string,
   columns: string[],
@@ -222,7 +246,7 @@ export function buildPreview(
   mapping: Record<string, string | null>,
   existingIds: Set<string>,
   district = 'Segamat'
-): ImportPreview {
+): PreviewWithSummary {
   const idx = (k: string) => (mapping[k] ? columns.indexOf(mapping[k]!) : -1);
   const mappedCols = new Set(Object.values(mapping).filter(Boolean) as string[]);
   const ignored = columns.filter((c) => !mappedCols.has(c) && IDENTIFIER.test(c));
@@ -237,18 +261,21 @@ export function buildPreview(
     const get = (k: string) => (idx(k) >= 0 ? row[idx(k)] : null);
     const rowNo = i + 2;
     const nid = String(get('notification_id') ?? '').trim();
-    const dRaw = String(get('disease') ?? '').trim();
+    const icdRaw = String(get('icd10') ?? '').trim();
+    const dRaw = String(get('disease') ?? '').trim() || icdRaw;
     const notified = parseDateTime(get('notified_at'));
     if (!nid) errors.push({ row: rowNo, field: 'notification_id', message: 'ID notifikasi tiada — baris diabaikan' });
     if (!dRaw) errors.push({ row: rowNo, field: 'disease', message: 'Penyakit tiada — baris diabaikan' });
     if (!notified) errors.push({ row: rowNo, field: 'notified_at', message: 'Tarikh notifikasi tidak sah/tiada (direkod sebagai tidak diketahui)' });
     if (!nid || !dRaw) return;
     const dist = tidy(get('district'));
-    if (dist && !dist.toLowerCase().includes(district.toLowerCase())) { otherDistrict++; return; }
+    // only a district NAME can exclude a row; numeric district codes are left to the export's own filter
+    if (dist && /[a-z]/i.test(dist) && !dist.toLowerCase().includes(district.toLowerCase())) { otherDistrict++; return; }
     if (seen.has(nid)) { dupFile++; errors.push({ row: rowNo, field: 'notification_id', message: 'ID berganda dalam fail — baris kedua diabaikan' }); return; }
     seen.add(nid);
     if (existingIds.has(nid)) dupExisting++;
-    const dm = mapDisease(dRaw);
+    let dm = mapDisease(dRaw);
+    if (!dm.matched && icdRaw && icdRaw !== dRaw) dm = mapDisease(icdRaw);
     if (!dm.matched) errors.push({ row: rowNo, field: 'disease', message: `"${dRaw}" tidak dikenali — dipetakan sebagai "Penyakit berjangkit lain" untuk semakan` });
     const pair = parseCoords(get('coordinates'));
     let lat = get('lat') != null && get('lat') !== '' ? Number(String(get('lat')).replace(',', '.')) : null;
@@ -263,7 +290,10 @@ export function buildPreview(
     // no status column: a registration number / date means registered, otherwise awaiting registration
     if (rs === 'unknown' && idx('registration_status') < 0 && (idx('registration_no') >= 0 || idx('registered_at') >= 0)) rs = regNo || reg ? 'registered' : 'pending';
     const is = invStatus(get('investigation_status'), idx('investigation_status') >= 0);
-    const acted = !!act || is === 'in_progress' || is === 'completed';
+    // eNotifikasi has no investigation-status column: any PKD decision on the notification (register / ignore / cancel / refer) counts as action
+    const decided = idx('investigation_status') < 0 && (['registered', 'rejected', 'referred', 'duplicate'].includes(rs) || /^nof$/i.test(String(get('registration_status') ?? '').trim()));
+    const acted = !!act || is === 'in_progress' || is === 'completed' || decided;
+    const admRaw = get('admitted');
     const ageN = get('age') != null && get('age') !== '' ? Number(get('age')) : null;
     records.push({
       id: `imp-${hashString(nid).toString(36)}`,
@@ -282,7 +312,7 @@ export function buildPreview(
       facility: tidy(get('facility')),
       facility_type: null,
       lab_confirmed: bool(get('lab_confirmed')),
-      admitted: bool(get('admitted')),
+      admitted: bool(admRaw) ?? (parseDateTime(admRaw) ? true : null),
       outcome: tidy(get('outcome')),
       registration_status: rs,
       registered_at: reg ? reg.toISOString() : null,
@@ -315,7 +345,16 @@ export function buildPreview(
     });
   });
   if (otherDistrict) errors.unshift({ row: 0, field: 'district', message: `${otherDistrict} rekod daerah lain diabaikan (hanya ${district})` });
+  // Aggregate view of low-cardinality columns (status codes etc.) so mappings can be checked without opening patient rows.
+  const column_summary = columns.map((c, ci) => {
+    const counts = new Map<string, number>();
+    rows.forEach((r) => { const v = String(r[ci] ?? '').trim(); if (v) counts.set(v, (counts.get(v) ?? 0) + 1); });
+    const filled = [...counts.values()].reduce((a, b) => a + b, 0);
+    const ident = !mappedCols.has(c) && IDENTIFIER.test(c);
+    return { column: c, filled, distinct: counts.size, values: !ident && counts.size <= 25 ? [...counts.entries()].sort((a, b) => b[1] - a[1]) : null } as ColumnSummary;
+  });
   return {
+    column_summary,
     file_name: fileName,
     columns,
     mapping,
