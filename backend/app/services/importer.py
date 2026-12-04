@@ -9,33 +9,34 @@ from html.parser import HTMLParser
 
 KL = timezone(timedelta(hours=8))
 FIELDS = [
-    ("notification_id", "ID notifikasi", True, ["notification id", "notification_id", "id notifikasi", "no notifikasi", "no. notifikasi", "notif id", "no. rujukan notifikasi", "no rujukan", "no. rujukan", "nombor notifikasi", "id kes", "no. kes", "no kes"]),
-    ("disease", "Penyakit", True, ["disease", "penyakit", "nama penyakit", "diagnosis penyakit", "jenis penyakit", "diagnosis"]),
-    ("notified_at", "Tarikh/masa notifikasi", True, ["tarikh notifikasi", "notification date", "masa notifikasi", "date notified", "notified_at", "tarikh dan masa notifikasi", "tarikh/masa notifikasi", "tkh notifikasi", "tarikh lapor", "tarikh laporan"]),
-    ("case_classification", "Klasifikasi kes", False, ["klasifikasi", "klasifikasi kes", "case classification", "classification", "status kes"]),
-    ("age", "Umur", False, ["umur", "age"]),
-    ("sex", "Jantina", False, ["jantina", "sex", "gender"]),
-    ("nationality", "Warganegara", False, ["warganegara", "kewarganegaraan", "nationality"]),
-    ("onset_date", "Tarikh onset", False, ["tarikh onset", "onset", "date of onset", "onset date", "tarikh mula sakit"]),
-    ("diagnosis_date", "Tarikh diagnosis", False, ["tarikh diagnosis", "diagnosis date", "date of diagnosis"]),
-    ("received_at", "Tarikh/masa diterima", False, ["tarikh terima", "tarikh diterima", "date received", "masa terima", "received_at"]),
-    ("facility", "Fasiliti", False, ["fasiliti", "facility", "notifying facility", "fasiliti pemberi notifikasi", "nama fasiliti", "fasiliti notifikasi", "hospital/klinik"]),
-    ("lab_confirmed", "Pengesahan makmal", False, ["pengesahan makmal", "lab confirmed", "makmal", "lab"]),
-    ("admitted", "Dimasukkan wad", False, ["dimasukkan wad", "kemasukan wad", "admitted", "admission"]),
-    ("outcome", "Hasil", False, ["outcome", "hasil", "status akhir"]),
-    ("registration_status", "Status pendaftaran", False, ["status pendaftaran", "status daftar", "registration status"]),
+    ("notification_id", "ID notifikasi", True, ["notification id", "notification_id", "id notifikasi", "no notifikasi", "no. notifikasi", "notif id", "no. rujukan notifikasi", "no rujukan", "no. rujukan", "nombor notifikasi", "id kes", "no. kes", "no kes", "nofno"]),
+    ("disease", "Penyakit", True, ["disease", "penyakit", "nama penyakit", "diagnosis penyakit", "jenis penyakit", "diagnosis", "diagtypcd"]),
+    ("icd10", "Kod ICD-10", False, ["icdcd1", "icd10", "kod icd", "icd"]),
+    ("notified_at", "Tarikh/masa notifikasi", True, ["tarikh notifikasi", "notification date", "masa notifikasi", "date notified", "notified_at", "tarikh dan masa notifikasi", "tarikh/masa notifikasi", "tkh notifikasi", "tarikh lapor", "tarikh laporan", "nofdt"]),
+    ("case_classification", "Klasifikasi kes", False, ["klasifikasi", "klasifikasi kes", "case classification", "classification", "status kes", "diagst"]),
+    ("age", "Umur", False, ["umur", "age", "ageinyr"]),
+    ("sex", "Jantina", False, ["jantina", "sex", "gender", "gdr"]),
+    ("nationality", "Warganegara", False, ["warganegara", "kewarganegaraan", "nationality", "resdnst"]),
+    ("onset_date", "Tarikh onset", False, ["tarikh onset", "onset", "date of onset", "onset date", "tarikh mula sakit", "diagonsetdt"]),
+    ("diagnosis_date", "Tarikh diagnosis", False, ["tarikh diagnosis", "diagnosis date", "date of diagnosis", "diagdt"]),
+    ("received_at", "Tarikh/masa diterima", False, ["tarikh terima", "tarikh diterima", "date received", "masa terima", "received_at", "nofformrecvdt"]),
+    ("facility", "Fasiliti", False, ["fasiliti", "facility", "notifying facility", "fasiliti pemberi notifikasi", "nama fasiliti", "fasiliti notifikasi", "hospital/klinik", "faccd"]),
+    ("lab_confirmed", "Pengesahan makmal", False, ["pengesahan makmal", "lab confirmed", "makmal", "lab", "labtstind"]),
+    ("admitted", "Dimasukkan wad", False, ["dimasukkan wad", "kemasukan wad", "admitted", "admission", "patadmdt"]),
+    ("outcome", "Hasil", False, ["outcome", "hasil", "status akhir", "patst", "status pesakit"]),
+    ("registration_status", "Status pendaftaran", False, ["status pendaftaran", "status daftar", "registration status", "nofst", "jenis tindakan", "status notifikasi"]),
     ("registration_no", "No. pendaftaran", False, ["no pendaftaran", "no daftar", "no. daftar", "registration no"]),
-    ("registered_at", "Tarikh daftar", False, ["tarikh daftar", "tarikh pendaftaran", "registration date"]),
+    ("registered_at", "Tarikh daftar", False, ["tarikh daftar", "tarikh pendaftaran", "registration date", "regdt", "tarikh daftar kes"]),
     ("investigation_status", "Status siasatan", False, ["status siasatan", "investigation status"]),
-    ("first_action_at", "Tindakan pertama", False, ["tindakan pertama", "tarikh tindakan", "first action"]),
+    ("first_action_at", "Tindakan pertama", False, ["tindakan pertama", "tarikh tindakan", "first action", "regnofdt", "tarikh daftar notifikasi"]),
     ("assigned_officer", "Pegawai", False, ["pegawai", "pegawai bertugas", "assigned officer", "officer"]),
     ("district", "Daerah", False, ["daerah", "district", "pkd", "daerah kesihatan"]),
-    ("mukim", "Mukim", False, ["mukim", "subdistrict"]),
-    ("locality", "Lokaliti", False, ["lokaliti", "locality", "kawasan"]),
+    ("mukim", "Mukim", False, ["mukim", "subdistrict", "rsdmukimcd"]),
+    ("locality", "Lokaliti", False, ["lokaliti", "locality", "kawasan", "rsdlokalcd"]),
     ("premise_category", "Kategori premis", False, ["kategori premis", "premis", "premise category", "premise"]),
     ("institution", "Institusi", False, ["institusi", "nama institusi", "institution"]),
-    ("lat", "Latitud", False, ["latitud", "latitude", "lat"]),
-    ("lng", "Longitud", False, ["longitud", "longitude", "lng", "lon", "long"]),
+    ("lat", "Latitud", False, ["latitud", "latitude", "lat", "rsdlatitud"]),
+    ("lng", "Longitud", False, ["longitud", "longitude", "lng", "lon", "long", "rsdlngitud"]),
     ("coordinates", "Koordinat GPS (lat, lng)", False, ["koordinat", "coordinates", "gps", "koordinat gps", "lokasi gps", "latlong", "lat long", "lat/long"]),
 ]
 IDENT = re.compile(r"(^|\b)(nama( pesakit)?|name|ic|no\.? ?kp|mykad|kad pengenalan|passport|pasport|telefon|phone|tel|no\.? ?tel|alamat|address|e-?mel|email)(\b|$)", re.I)
@@ -80,7 +81,17 @@ def detect_header(rows: list[list]) -> int:
     return best if best_score >= 2 else 0
 
 
+ICD = [(r"^A9[017]", "DENGUE"), (r"^B084", "HFMD"), (r"^(A05|T6[12])", "FOOD_POISONING"), (r"^A1[5-9]", "TB"), (r"^B05", "MEASLES"), (r"^A37", "PERTUSSIS"),
+       (r"^A27", "LEPTO"), (r"^B5[0-4]", "MALARIA"), (r"^A00", "CHOLERA"), (r"^A01", "TYPHOID"), (r"^A36", "DIPHTHERIA"), (r"^A82", "RABIES"), (r"^B15", "HEPA"),
+       (r"^A39", "MENINGO"), (r"^A80", "AFP"), (r"^J(09|10|11)", "ILI_CLUSTER")]
+
+
 def map_disease(v: str) -> tuple[str, bool]:
+    icd = re.sub(r"[^A-Z0-9]", "", v.upper())
+    if re.match(r"^[A-Z]\d{2}", icd):
+        for pat, code in ICD:
+            if re.match(pat, icd):
+                return code, True
     for pat, code in DISEASES:
         if re.search(pat, v, re.I):
             return code, True
@@ -144,13 +155,13 @@ def _bool(v):
 
 
 def _status(v, mapped, table):
-    s = str(v or "").lower()
+    s = str(v or "").lower().strip()
     if not mapped or not s:
         return "unknown"
     return next((code for pat, code in table if re.search(pat, s)), "unknown")
 
 
-REG = [(r"ganda|duplic", "duplicate"), (r"tolak|reject|bukan kes|not a case|tidak (di)?daftar|tidak sah|invalid|batal|cancel", "rejected"),
+REG = [(r"ganda|duplic", "duplicate"), (r"^(ign|cnl)$", "rejected"), (r"^reg$", "registered"), (r"^nof$", "pending"), (r"tolak|reject|abai|bukan kes|not a case|tidak (di)?daftar|tidak sah|invalid|batal|cancel", "rejected"),
        (r"rujuk|refer|pindah|transfer", "referred"), (r"belum|pending|menunggu|baharu|baru|\bnew\b|draf|draft", "pending"), (r"daftar|regist|sah", "registered")]
 INV = [(r"belum|tidak|not started|\bnot\b|pending|menunggu", "not_started"), (r"selesai|complet|tutup|closed|siap", "completed"),
        (r"berjalan|progress|sedang|dalam|ongoing|siasat", "in_progress")]
@@ -196,8 +207,12 @@ def read_table(filename: str, data: bytes) -> tuple[list[str], list[list]]:
         from openpyxl import load_workbook
         ws = load_workbook(io.BytesIO(data), read_only=True, data_only=True).active
         return _with_header([list(r) for r in ws.iter_rows(values_only=True)])
-    if data[:4] == bytes([0xD0, 0xCF, 0x11, 0xE0]):  # legacy binary .xls (OLE2)
-        raise ValueError("Fail .xls format lama (binari) tidak disokong. Simpan semula sebagai .xlsx atau CSV.")
+    if data[:4] == bytes([0xD0, 0xCF, 0x11, 0xE0]):  # legacy binary .xls (OLE2), e.g. eNotifikasi "Muat Turun Fail"
+        import xlrd
+        book = xlrd.open_workbook(file_contents=data)
+        sh = book.sheet_by_index(0)
+        conv = lambda c: xlrd.xldate_as_datetime(c.value, book.datemode) if c.ctype == xlrd.XL_CELL_DATE else c.value  # noqa: E731
+        return _with_header([[conv(sh.cell(r, c)) for c in range(sh.ncols)] for r in range(sh.nrows)])
     text = data.decode("utf-8-sig", errors="replace")
     if name.endswith(".json") or text.lstrip()[:1] in ("[", "{"):
         j = json.loads(text)
@@ -221,7 +236,8 @@ def build_preview(filename: str, columns: list[str], rows: list[list], mapping: 
     for i, row in enumerate(rows):
         get = lambda k: row[idx[k]] if k in idx and idx[k] < len(row) else None  # noqa: E731
         r = i + 2
-        nid, draw = str(get("notification_id") or "").strip(), str(get("disease") or "").strip()
+        icd_raw = str(get("icd10") or "").strip()
+        nid, draw = str(get("notification_id") or "").strip(), str(get("disease") or "").strip() or icd_raw
         notified = parse_dt(get("notified_at"))
         if not nid:
             errors.append({"row": r, "field": "notification_id", "message": "ID notifikasi tiada — baris diabaikan"})
@@ -232,7 +248,7 @@ def build_preview(filename: str, columns: list[str], rows: list[list], mapping: 
         if not nid or not draw:
             continue
         dist = _tidy(get("district"))
-        if dist and district.lower() not in dist.lower():
+        if dist and re.search("[a-z]", dist, re.I) and district.lower() not in dist.lower():  # numeric district codes never exclude
             other_district += 1
             continue
         if nid in seen:
@@ -242,6 +258,8 @@ def build_preview(filename: str, columns: list[str], rows: list[list], mapping: 
         seen.add(nid)
         dup_existing += nid in existing_ids
         code, ok = map_disease(draw)
+        if not ok and icd_raw and icd_raw != draw:
+            code, ok = map_disease(icd_raw)
         if not ok:
             errors.append({"row": r, "field": "disease", "message": f"'{draw}' tidak dikenali — dipetakan sebagai 'Penyakit berjangkit lain' untuk semakan"})
         try:
@@ -265,16 +283,19 @@ def build_preview(filename: str, columns: list[str], rows: list[list], mapping: 
         if rs == "unknown" and "registration_status" not in idx and ("registration_no" in idx or "registered_at" in idx):
             rs = "registered" if (reg_no or reg_at) else "pending"  # no status column: a registration number/date means registered
         inv = _status(get("investigation_status"), "investigation_status" in idx, INV)
+        # no investigation-status column (eNotifikasi): any PKD decision on the notification counts as action
+        decided = "investigation_status" not in idx and (rs in ("registered", "rejected", "referred", "duplicate") or str(get("registration_status") or "").strip().lower() == "nof")
+        adm = get("admitted")
         records.append({
             "notification_id": nid, "disease": code, "registration_no": reg_no,
             "case_classification": "confirmed" if re.search("sah|confirm", cls) else "probable" if re.search("mungkin|probab", cls) else "suspected" if re.search("syak|suspect", cls) else ("other" if cls else "unknown"),
             "age": age, "sex": "M" if sx in ("l", "lelaki", "m", "male") else "F" if sx in ("p", "perempuan", "f", "female") else "U",
             "nationality": _tidy(get("nationality")), "onset_date": d("onset_date"), "diagnosis_date": d("diagnosis_date"),
             "notified_at": notified.isoformat() if notified else None, "received_at": (parse_dt(get("received_at")) or notified).isoformat() if (parse_dt(get("received_at")) or notified) else None,
-            "facility": _tidy(get("facility")), "lab_confirmed": _bool(get("lab_confirmed")), "admitted": _bool(get("admitted")), "outcome": _tidy(get("outcome")),
+            "facility": _tidy(get("facility")), "lab_confirmed": _bool(get("lab_confirmed")), "admitted": _bool(adm) if _bool(adm) is not None else (True if parse_dt(adm) else None), "outcome": _tidy(get("outcome")),
             "registration_status": rs, "registered_at": reg_at.isoformat() if reg_at else None, "investigation_status": inv,
             "first_action_at": act.isoformat() if act else None,
-            "action_documentation": "documented" if (act or inv in ("in_progress", "completed")) else "no_documented",
+            "action_documentation": "documented" if (act or inv in ("in_progress", "completed") or decided) else "no_documented",
             "assigned_officer": _tidy(get("assigned_officer")), "district": district, "mukim": _tidy(get("mukim")), "locality": _tidy(get("locality")),
             "premise_category": _tidy(get("premise_category")), "institution": _tidy(get("institution")), "lat": lat, "lng": lng,
             "coord_source": "source_gps" if lat is not None and lng is not None else None, "source": "import",
