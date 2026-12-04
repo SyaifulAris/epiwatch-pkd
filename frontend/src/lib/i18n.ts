@@ -116,6 +116,8 @@ const L: Record<string, [string, string]> = {
   'act.confirmed_none': ['Disahkan tiada tindakan diambil', 'Confirmed no action taken'],
   'class.suspected': ['Disyaki', 'Suspected'],
   'class.probable': ['Kemungkinan', 'Probable'],
+  'class.clinical': ['Klinikal', 'Clinical'],
+  'class.epi_linked': ['Pautan epidemiologi', 'Epidemiologically linked'],
   'class.confirmed': ['Disahkan', 'Confirmed'],
   'class.other': ['Lain-lain', 'Other'],
   'class.unknown': ['Tidak diketahui', 'Unknown'],

@@ -8,7 +8,7 @@ from app.services.derive import AGE_GROUPS, DQ_LABELS, INCOMPLETE, apply_filter,
 
 ACTIVE_ALERT = {"new", "acknowledged", "under_verification"}
 SEV = {"critical": 0, "high": 1, "moderate": 2, "information": 3}
-CLASS_L = {"suspected": "Disyaki", "probable": "Kemungkinan", "confirmed": "Disahkan", "other": "Lain-lain", "unknown": "Tidak diketahui"}
+CLASS_L = {"suspected": "Disyaki", "probable": "Kemungkinan", "clinical": "Klinikal", "epi_linked": "Pautan epidemiologi", "confirmed": "Disahkan", "other": "Lain-lain", "unknown": "Tidak diketahui"}
 SEX_L = {"M": "Lelaki", "F": "Perempuan", "U": "Tidak diketahui"}
 CAT_L = {"pending_registration": "Belum daftar", "pending_investigation": "Belum disiasat", "in_progress": "Dalam siasatan", "overdue": "Tertunggak",
          "completed": "Selesai", "closed": "Ditutup", "referred": "Dirujuk", "rejected_duplicate": "Ditolak/berganda", "unknown": "Tidak diketahui"}

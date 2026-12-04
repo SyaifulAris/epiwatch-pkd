@@ -56,6 +56,19 @@ TEMPLATES = [
     R("MENINGO", "Jangkitan Meningokokal", "Meningococcal disease", "Meningokokal", "critical", notification_deadline_hours=24, investigation_deadline_hours=24, single_case_alert=True),
     R("AFP", "Acute Flaccid Paralysis (AFP)", "Acute flaccid paralysis", "AFP", "critical", notification_deadline_hours=24, investigation_deadline_hours=48, single_case_alert=True),
     R("ILI_CLUSTER", "Kluster ILI / Influenza", "Influenza-like illness cluster", "ILI", "medium", notification_deadline_hours=24, investigation_deadline_hours=48, cluster=C(3, 3, "institution")),
+    # Other notifiable diseases as eNotifikasi names them: templates only (no deadlines or thresholds until verified).
+    R("VIRAL_HEPATITIS", "Hepatitis Virus (B, C & lain-lain)", "Viral hepatitis (B, C & other)", "Hep B/C", "medium"),
+    R("COVID19", "COVID-19", "COVID-19", "COVID-19", "medium"),
+    R("HIV", "HIV/AIDS", "HIV/AIDS", "HIV", "medium"),
+    R("GONORRHOEA", "Gonorea", "Gonorrhoea", "Gonorea", "low"),
+    R("SYPHILIS", "Sifilis", "Syphilis", "Sifilis", "medium"),
+    R("CHANCROID", "Chancroid", "Chancroid", "Chancroid", "low"),
+    R("DYSENTERY", "Disentri", "Dysentery", "Disentri", "medium"),
+    R("LEPROSY", "Kusta", "Leprosy", "Kusta", "medium"),
+    R("TYPHUS", "Tifus", "Typhus", "Tifus", "medium"),
+    R("CHIKUNGUNYA", "Chikungunya", "Chikungunya", "Chikungunya", "medium"),
+    R("AVIAN_INFLUENZA", "Influenza Avian", "Avian influenza", "Avian Flu", "critical", single_case_alert=True),
+    R("MERS_COV", "MERS-CoV", "MERS-CoV", "MERS", "critical", single_case_alert=True),
     R("OTHER", "Penyakit berjangkit lain", "Other notifiable disease", "Lain-lain", "low"),
 ]
 

@@ -7,7 +7,7 @@ import { countBy, mean, median, pct, quantile, round, sortedEntries } from '../l
 import { AGE_GROUPS, DQ_LABELS, INCOMPLETE_FLAGS, isExcluded } from './derive';
 import { caseDate } from './filter';
 
-const CLASS_LABEL: Record<string, string> = { suspected: 'Disyaki', probable: 'Kemungkinan', confirmed: 'Disahkan', other: 'Lain-lain', unknown: 'Tidak diketahui' };
+const CLASS_LABEL: Record<string, string> = { suspected: 'Disyaki', probable: 'Kemungkinan', clinical: 'Klinikal', epi_linked: 'Pautan epidemiologi', confirmed: 'Disahkan', other: 'Lain-lain', unknown: 'Tidak diketahui' };
 const SEX_LABEL: Record<string, string> = { M: 'Lelaki', F: 'Perempuan', U: 'Tidak diketahui' };
 const CAT_LABEL: Record<string, string> = {
   pending_registration: 'Belum daftar', pending_investigation: 'Belum disiasat', in_progress: 'Dalam siasatan', overdue: 'Tertunggak',

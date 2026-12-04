@@ -6,34 +6,36 @@ import { readXls } from './xls';
 
 export interface FieldDef { key: string; label: string; required?: boolean; synonyms: string[] }
 export const IMPORT_FIELDS: FieldDef[] = [
-  { key: 'notification_id', label: 'ID notifikasi', required: true, synonyms: ['notification id', 'notification_id', 'id notifikasi', 'no notifikasi', 'no. notifikasi', 'notif id', 'no. rujukan notifikasi', 'no rujukan', 'no. rujukan', 'nombor notifikasi', 'id kes', 'no. kes', 'no kes', 'nofno'] },
+  { key: 'notification_id', label: 'ID notifikasi', required: true, synonyms: ['notification id', 'notification_id', 'id notifikasi', 'no notifikasi', 'no. notifikasi', 'notif id', 'no. rujukan notifikasi', 'no rujukan', 'no. rujukan', 'nombor notifikasi', 'id kes', 'no. kes', 'no kes', 'nofno', 'notifikasi no', 'no. notifikasi eNotifikasi'] },
   { key: 'disease', label: 'Penyakit', required: true, synonyms: ['disease', 'penyakit', 'nama penyakit', 'diagnosis penyakit', 'jenis penyakit', 'diagnosis', 'diagtypcd'] },
+  { key: 'sub_disease', label: 'Sub diagnosis', synonyms: ['sub diagnosis', 'subdiagnosis', 'sub diagnosa', 'diagsubtypcd'] },
   { key: 'icd10', label: 'Kod ICD-10', synonyms: ['icdcd1', 'icd10', 'kod icd', 'icd'] },
   { key: 'notified_at', label: 'Tarikh/masa notifikasi', required: true, synonyms: ['tarikh notifikasi', 'notification date', 'masa notifikasi', 'date notified', 'tarikh dan masa notifikasi', 'notified_at', 'tarikh/masa notifikasi', 'tkh notifikasi', 'tarikh notifikasi dibuat', 'tarikh lapor', 'tarikh laporan', 'nofdt'] },
-  { key: 'case_classification', label: 'Klasifikasi kes', synonyms: ['klasifikasi', 'klasifikasi kes', 'case classification', 'classification', 'status kes', 'diagst'] },
-  { key: 'age', label: 'Umur', synonyms: ['umur', 'age', 'ageinyr'] },
+  { key: 'case_classification', label: 'Klasifikasi kes', synonyms: ['klasifikasi', 'klasifikasi kes', 'case classification', 'classification', 'status kes', 'diagst', 'status diagnosis'] },
+  { key: 'age', label: 'Umur', synonyms: ['umur', 'age', 'ageinyr', 'umur tahun'] },
   { key: 'sex', label: 'Jantina', synonyms: ['jantina', 'sex', 'gender', 'gdr'] },
-  { key: 'nationality', label: 'Warganegara', synonyms: ['warganegara', 'kewarganegaraan', 'nationality', 'resdnst'] },
+  { key: 'nationality', label: 'Warganegara', synonyms: ['warganegara', 'kewarganegaraan', 'nationality', 'resdnst', 'status kewarganegaraan'] },
   { key: 'onset_date', label: 'Tarikh onset', synonyms: ['tarikh onset', 'onset', 'date of onset', 'onset date', 'tarikh mula sakit', 'diagonsetdt'] },
   { key: 'diagnosis_date', label: 'Tarikh diagnosis', synonyms: ['tarikh diagnosis', 'diagnosis date', 'date of diagnosis', 'diagdt'] },
-  { key: 'received_at', label: 'Tarikh/masa diterima', synonyms: ['tarikh terima', 'tarikh diterima', 'date received', 'masa terima', 'received_at', 'tarikh terima notifikasi', 'nofformrecvdt'] },
-  { key: 'facility', label: 'Fasiliti pemberi notifikasi', synonyms: ['fasiliti', 'facility', 'notifying facility', 'fasiliti pemberi notifikasi', 'nama fasiliti', 'fasiliti notifikasi', 'hospital/klinik', 'tempat notifikasi', 'faccd'] },
-  { key: 'lab_confirmed', label: 'Pengesahan makmal', synonyms: ['pengesahan makmal', 'lab confirmed', 'makmal', 'lab', 'labtstind'] },
-  { key: 'admitted', label: 'Dimasukkan wad', synonyms: ['dimasukkan wad', 'kemasukan wad', 'admitted', 'admission', 'patadmdt'] },
+  { key: 'received_at', label: 'Tarikh/masa diterima', synonyms: ['tarikh terima', 'tarikh diterima', 'date received', 'masa terima', 'received_at', 'tarikh terima notifikasi', 'nofformrecvdt', 'tkh terima notifikasi', 'tkh terima'] },
+  { key: 'facility', label: 'Fasiliti pemberi notifikasi', synonyms: ['fasiliti', 'facility', 'notifying facility', 'fasiliti pemberi notifikasi', 'nama fasiliti', 'fasiliti notifikasi', 'hospital/klinik', 'tempat notifikasi', 'faccd', 'kemudahan kesihatan'] },
+  { key: 'facility_type', label: 'Jenis fasiliti', synonyms: ['jenis kemudahan kesihatan', 'jenis fasiliti', 'facility type', 'faccls'] },
+  { key: 'lab_confirmed', label: 'Pengesahan makmal', synonyms: ['pengesahan makmal', 'lab confirmed', 'makmal', 'lab'] },
+  { key: 'admitted', label: 'Dimasukkan wad', synonyms: ['dimasukkan wad', 'kemasukan wad', 'admitted', 'admission', 'patadmdt', 'tarikh masuk hospital/rawatan', 'tarikh masuk hospital', 'tarikh masuk wad'] },
   { key: 'outcome', label: 'Hasil', synonyms: ['outcome', 'hasil', 'status akhir', 'patst', 'status pesakit'] },
-  { key: 'registration_status', label: 'Status pendaftaran', synonyms: ['status pendaftaran', 'status daftar', 'registration status', 'nofst', 'jenis tindakan', 'status notifikasi'] },
+  { key: 'registration_status', label: 'Status pendaftaran', synonyms: ['status pendaftaran', 'status daftar', 'registration status', 'nofst', 'jenis tindakan', 'status notifikasi', 'notifikasi status'] },
   { key: 'registration_no', label: 'No. pendaftaran', synonyms: ['no pendaftaran', 'no daftar', 'no. daftar', 'registration no'] },
-  { key: 'registered_at', label: 'Tarikh daftar', synonyms: ['tarikh daftar', 'tarikh pendaftaran', 'registration date', 'regdt', 'tarikh daftar kes'] },
+  { key: 'registered_at', label: 'Tarikh daftar', synonyms: ['tarikh daftar', 'tarikh pendaftaran', 'registration date', 'regdt', 'tarikh daftar kes', 'tkh daftar', 'tkh daftar kes'] },
   { key: 'investigation_status', label: 'Status siasatan', synonyms: ['status siasatan', 'investigation status'] },
-  { key: 'first_action_at', label: 'Tindakan pertama', synonyms: ['tindakan pertama', 'tarikh tindakan', 'first action', 'regnofdt', 'tarikh daftar notifikasi'] },
+  { key: 'first_action_at', label: 'Tindakan pertama', synonyms: ['tindakan pertama', 'tarikh tindakan', 'first action', 'regnofdt', 'tarikh daftar notifikasi', 'tkh daftar notifikasi'] },
   { key: 'assigned_officer', label: 'Pegawai', synonyms: ['pegawai', 'pegawai bertugas', 'assigned officer', 'officer'] },
   { key: 'district', label: 'Daerah', synonyms: ['daerah', 'district', 'pkd', 'daerah kesihatan'] },
-  { key: 'mukim', label: 'Mukim', synonyms: ['mukim', 'subdistrict', 'rsdmukimcd'] },
+  { key: 'mukim', label: 'Mukim', synonyms: ['mukim', 'subdistrict', 'rsdmukimcd', 'mukim/zon', 'mukim zon'] },
   { key: 'locality', label: 'Lokaliti', synonyms: ['lokaliti', 'locality', 'kawasan', 'rsdlokalcd'] },
   { key: 'premise_category', label: 'Kategori premis', synonyms: ['kategori premis', 'premis', 'premise category', 'premise'] },
   { key: 'institution', label: 'Institusi', synonyms: ['institusi', 'nama institusi', 'institution'] },
-  { key: 'lat', label: 'Latitud', synonyms: ['latitud', 'latitude', 'lat', 'rsdlatitud'] },
-  { key: 'lng', label: 'Longitud', synonyms: ['longitud', 'longitude', 'lng', 'lon', 'long', 'rsdlngitud'] },
+  { key: 'lat', label: 'Latitud', synonyms: ['latitud', 'latitude', 'lat', 'rsdlatitud', 'latitude rso'] },
+  { key: 'lng', label: 'Longitud', synonyms: ['longitud', 'longitude', 'lng', 'lon', 'long', 'rsdlngitud', 'longitude rso'] },
   { key: 'coordinates', label: 'Koordinat GPS (lat, lng dalam satu lajur)', synonyms: ['koordinat', 'coordinates', 'gps', 'koordinat gps', 'lokasi gps', 'latlong', 'lat long', 'lat/long'] }
 ];
 
@@ -76,13 +78,19 @@ const DISEASE_MAP: [RegExp, string][] = [
   [/deng|\bdf\b|\bdhf\b/i, 'DENGUE'], [/hfmd|tangan.*kaki|hand.*foot/i, 'HFMD'], [/keracunan|food ?poison|\bkrm\b/i, 'FOOD_POISONING'],
   [/tibi|\btb\b|tuberc|tuberk/i, 'TB'], [/campak|measles/i, 'MEASLES'], [/pertus|kokol/i, 'PERTUSSIS'], [/lepto/i, 'LEPTO'],
   [/malaria/i, 'MALARIA'], [/kolera|cholera/i, 'CHOLERA'], [/tifoid|typhoid|kepialu/i, 'TYPHOID'], [/difter|diphther/i, 'DIPHTHERIA'],
-  [/rabies/i, 'RABIES'], [/hepatitis ?a\b|hep ?a\b/i, 'HEPA'], [/meningo/i, 'MENINGO'], [/\bafp\b|flaccid/i, 'AFP'], [/\bili\b|influenza/i, 'ILI_CLUSTER']
+  [/rabies/i, 'RABIES'], [/hepatitis ?a\b|hep ?a\b/i, 'HEPA'], [/hepatitis|\bhep ?[bc]\b/i, 'VIRAL_HEPATITIS'], [/meningo/i, 'MENINGO'], [/\bafp\b|flaccid/i, 'AFP'],
+  [/covid|sars-?cov-?2/i, 'COVID19'], [/\bmers\b|mers-?cov/i, 'MERS_COV'], [/avian|selesema burung|\bh5n\d|\bh7n\d/i, 'AVIAN_INFLUENZA'],
+  [/\bhiv\b|\baids\b/i, 'HIV'], [/gonor/i, 'GONORRHOEA'], [/syphil|sifilis/i, 'SYPHILIS'], [/chancroid|cankroid/i, 'CHANCROID'],
+  [/disentri|dysent/i, 'DYSENTERY'], [/kusta|lepros/i, 'LEPROSY'], [/typhus|tifus/i, 'TYPHUS'], [/chikungunya|cikungunya/i, 'CHIKUNGUNYA'],
+  [/\bili\b|influenza/i, 'ILI_CLUSTER']
 ];
 // ICD-10 (3-character category, or 4 for HFMD) -> EpiWatch disease code
 const ICD_MAP: [RegExp, string][] = [
   [/^A9[017]/, 'DENGUE'], [/^B084/, 'HFMD'], [/^(A05|T6[12])/, 'FOOD_POISONING'], [/^A1[5-9]/, 'TB'], [/^B05/, 'MEASLES'], [/^A37/, 'PERTUSSIS'],
   [/^A27/, 'LEPTO'], [/^B5[0-4]/, 'MALARIA'], [/^A00/, 'CHOLERA'], [/^A01/, 'TYPHOID'], [/^A36/, 'DIPHTHERIA'], [/^A82/, 'RABIES'], [/^B15/, 'HEPA'],
-  [/^A39/, 'MENINGO'], [/^A80/, 'AFP'], [/^J(09|10|11)/, 'ILI_CLUSTER']
+  [/^A39/, 'MENINGO'], [/^A80/, 'AFP'], [/^B1[6-9]/, 'VIRAL_HEPATITIS'], [/^U07/, 'COVID19'], [/^B2[0-4]/, 'HIV'], [/^A54/, 'GONORRHOEA'],
+  [/^A5[0-3]/, 'SYPHILIS'], [/^A57/, 'CHANCROID'], [/^A0[36]/, 'DYSENTERY'], [/^A30/, 'LEPROSY'], [/^A7[5-9]/, 'TYPHUS'], [/^A920/, 'CHIKUNGUNYA'],
+  [/^J09/, 'AVIAN_INFLUENZA'], [/^J1[01]/, 'ILI_CLUSTER']
 ];
 export function mapDisease(v: string): { code: string; matched: boolean } {
   const icd = v.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -139,6 +147,9 @@ const klass = (v: unknown): CaseClass => {
   if (/sah|confirm/.test(s)) return 'confirmed';
   if (/mungkin|probab/.test(s)) return 'probable';
   if (/syak|suspect/.test(s)) return 'suspected';
+  // eNotifikasi "Status Diagnosis": Klinikal, Epid Link
+  if (/klinikal|clinical/.test(s)) return 'clinical';
+  if (/epid|epi ?link|pautan epidemiologi/.test(s)) return 'epi_linked';
   return s ? 'other' : 'unknown';
 };
 export const regStatus = (v: unknown, mapped: boolean): RegStatus => {
@@ -150,6 +161,8 @@ export const regStatus = (v: unknown, mapped: boolean): RegStatus => {
   if (s === 'reg') return 'registered';
   if (s === 'nof') return 'pending';
   if (/tolak|reject|abai|bukan kes|not a case|tidak (di)?daftar|tidak sah|invalid|batal|cancel/.test(s)) return 'rejected';
+  // eNotifikasi "Notifikasi Status": "Daftar Notifikasi" = notification accepted by the PKD, case not yet registered
+  if (/daftar notifikasi|notifikasi didaftar/.test(s)) return 'pending';
   if (/rujuk|refer|pindah|transfer/.test(s)) return 'referred';
   if (/belum|pending|menunggu|baharu|baru|\bnew\b|draf|draft/.test(s)) return 'pending';
   if (/daftar|regist|sah/.test(s)) return 'registered';
@@ -168,6 +181,10 @@ const tidy = (v: unknown): string | null => {
   const s = String(v ?? '').replace(/\s+/g, ' ').trim();
   if (!s || s === '-' || /^(n\/?a|tiada|null)$/i.test(s)) return null;
   return s === s.toUpperCase() && /[A-Z]/.test(s) ? s.toLowerCase().replace(/(^|[\s(/.-])([a-z])/g, (_, p, c) => p + c.toUpperCase()) : s;
+};
+const mukimName = (v: unknown) => {
+  const t = tidy(v);
+  return t ? t.replace(/^Sg\.?\s+/i, 'Sungai ').replace(/^Bt\.?\s+/i, 'Batu ').replace(/^Kg\.?\s+/i, 'Kampung ') : null;
 };
 const parseCoords = (v: unknown): [number, number] | null => {
   const m = String(v ?? '').match(/(-?\d{1,3}\.\d+)\s*[,; ]\s*(-?\d{1,3}\.\d+)/);
@@ -236,6 +253,8 @@ export async function readTable(file: File): Promise<{ columns: string[]; rows: 
   return withHeader(parseCsv(text));
 }
 
+const SUMMARY_HIDDEN = new Set(['notification_id', 'registration_no', 'lat', 'lng', 'coordinates', 'locality', 'institution', 'premise_category', 'assigned_officer', 'age',
+  'notified_at', 'received_at', 'onset_date', 'diagnosis_date', 'registered_at', 'first_action_at', 'admitted']);
 export interface ColumnSummary { column: string; filled: number; distinct: number; values: [string, number][] | null }
 export type PreviewWithSummary = ImportPreview & { column_summary?: ColumnSummary[] };
 
@@ -274,7 +293,10 @@ export function buildPreview(
     if (seen.has(nid)) { dupFile++; errors.push({ row: rowNo, field: 'notification_id', message: 'ID berganda dalam fail — baris kedua diabaikan' }); return; }
     seen.add(nid);
     if (existingIds.has(nid)) dupExisting++;
-    let dm = mapDisease(dRaw);
+    // a recognised sub-diagnosis is more specific (VIRAL HEPATITIS + ACUTE HEPATITIS A -> Hepatitis A)
+    const subRaw = String(get('sub_disease') ?? '').trim();
+    const sub = subRaw ? mapDisease(subRaw) : null;
+    let dm = sub?.matched ? sub : mapDisease(dRaw);
     if (!dm.matched && icdRaw && icdRaw !== dRaw) dm = mapDisease(icdRaw);
     if (!dm.matched) errors.push({ row: rowNo, field: 'disease', message: `"${dRaw}" tidak dikenali — dipetakan sebagai "Penyakit berjangkit lain" untuk semakan` });
     const pair = parseCoords(get('coordinates'));
@@ -291,9 +313,12 @@ export function buildPreview(
     if (rs === 'unknown' && idx('registration_status') < 0 && (idx('registration_no') >= 0 || idx('registered_at') >= 0)) rs = regNo || reg ? 'registered' : 'pending';
     const is = invStatus(get('investigation_status'), idx('investigation_status') >= 0);
     // eNotifikasi has no investigation-status column: any PKD decision on the notification (register / ignore / cancel / refer) counts as action
-    const decided = idx('investigation_status') < 0 && (['registered', 'rejected', 'referred', 'duplicate'].includes(rs) || /^nof$/i.test(String(get('registration_status') ?? '').trim()));
+    const decided = idx('investigation_status') < 0 && (['registered', 'rejected', 'referred', 'duplicate'].includes(rs) || /^nof$|daftar notifikasi|notifikasi didaftar/i.test(String(get('registration_status') ?? '').trim()));
     const acted = !!act || is === 'in_progress' || is === 'completed' || decided;
     const admRaw = get('admitted');
+    const clsRaw = String(get('case_classification') ?? '').trim();
+    // no lab column: lab confirmation is read from the case classification ("Disahkan Positif Makmal")
+    const lab = idx('lab_confirmed') >= 0 ? bool(get('lab_confirmed')) : clsRaw ? /makmal|lab/i.test(clsRaw) : null;
     const ageN = get('age') != null && get('age') !== '' ? Number(get('age')) : null;
     records.push({
       id: `imp-${hashString(nid).toString(36)}`,
@@ -301,7 +326,7 @@ export function buildPreview(
       case_ref: `IMP-${hashString(nid).toString(36).toUpperCase().slice(0, 7)}`,
       registration_no: regNo,
       disease: dm.code,
-      case_classification: klass(get('case_classification')),
+      case_classification: klass(clsRaw),
       age: ageN != null && isFinite(ageN) ? ageN : null,
       sex: sex(get('sex')),
       nationality: tidy(get('nationality')),
@@ -310,8 +335,8 @@ export function buildPreview(
       notified_at: notified ? notified.toISOString() : null,
       received_at: received ? received.toISOString() : null,
       facility: tidy(get('facility')),
-      facility_type: null,
-      lab_confirmed: bool(get('lab_confirmed')),
+      facility_type: tidy(get('facility_type')),
+      lab_confirmed: lab,
       admitted: bool(admRaw) ?? (parseDateTime(admRaw) ? true : null),
       outcome: tidy(get('outcome')),
       registration_status: rs,
@@ -326,7 +351,7 @@ export function buildPreview(
       closed_at: null,
       outbreak_id: null,
       district,
-      mukim: tidy(get('mukim')),
+      mukim: mukimName(get('mukim')),
       locality: tidy(get('locality')),
       premise_category: tidy(get('premise_category')),
       institution: tidy(get('institution')),
@@ -346,12 +371,22 @@ export function buildPreview(
   });
   if (otherDistrict) errors.unshift({ row: 0, field: 'district', message: `${otherDistrict} rekod daerah lain diabaikan (hanya ${district})` });
   // Aggregate view of low-cardinality columns (status codes etc.) so mappings can be checked without opening patient rows.
+  // Values are listed only for categorical columns (status codes, sex, disease ...). Never for identifiers, places, ages,
+  // dates or other numeric columns, so that a column with few filled cells cannot expose an individual's data.
+  const keyOf = new Map(Object.entries(mapping).filter(([, c]) => c).map(([k, c]) => [c as string, k]));
   const column_summary = columns.map((c, ci) => {
     const counts = new Map<string, number>();
-    rows.forEach((r) => { const v = String(r[ci] ?? '').trim(); if (v) counts.set(v, (counts.get(v) ?? 0) + 1); });
+    let numeric = 0;
+    rows.forEach((r) => {
+      const raw = r[ci];
+      const v = String(raw ?? '').trim();
+      if (!v) return;
+      if (raw instanceof Date || typeof raw === 'number' || /^[-+]?\d[\d.,:/\s-]*$/.test(v)) numeric++;
+      counts.set(v, (counts.get(v) ?? 0) + 1);
+    });
     const filled = [...counts.values()].reduce((a, b) => a + b, 0);
-    const ident = !mappedCols.has(c) && IDENTIFIER.test(c);
-    return { column: c, filled, distinct: counts.size, values: !ident && counts.size <= 25 ? [...counts.entries()].sort((a, b) => b[1] - a[1]) : null } as ColumnSummary;
+    const hidden = (!mappedCols.has(c) && IDENTIFIER.test(c)) || SUMMARY_HIDDEN.has(keyOf.get(c) ?? '') || numeric * 2 > filled;
+    return { column: c, filled, distinct: counts.size, values: !hidden && counts.size <= 25 ? [...counts.entries()].sort((a, b) => b[1] - a[1]) : null } as ColumnSummary;
   });
   return {
     column_summary,

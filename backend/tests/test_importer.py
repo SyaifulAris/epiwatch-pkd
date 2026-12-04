@@ -71,3 +71,53 @@ def test_enotifikasi_xls_export():
     assert r1["notified_at"] == "2026-12-03T14:35:00+08:00" and r1["disease"] == "DENGUE" and r1["registration_status"] == "pending" and r1["action_documentation"] == "no_documented"
     assert r2["disease"] == "HFMD" and r2["registration_status"] == "pending" and r2["action_documentation"] == "documented" and r2["admitted"] is True and r2["sex"] == "F"
     assert r3["disease"] == "LEPTO" and r3["registration_status"] == "rejected" and r3["lat"] is None
+
+
+def test_enotifikasi_labelled_export():
+    """eNotifikasi "Muat Turun Fail" with Malay column labels (synthetic values): statuses, classes and diseases."""
+    import datetime
+    import io
+
+    import xlwt
+
+    wb = xlwt.Workbook()
+    ws = wb.add_sheet("S")
+    cols = ["Row_Num", "Notifikasi no", "NofMjrSt", "Umur (Tahun)", "Latitude (RSO)", "Longitude (RSO)", "Tkh Daftar", "Tkh Daftar Notifikasi",
+            "Tkh Notifikasi", "Tkh Terima Notifikasi", "Tarikh Masuk Hospital/Rawatan", "Tarikh Onset", "Tarikh Diagnosis", "Kemudahan Kesihatan",
+            "Notifikasi Status", "Status Pesakit", "Status Kewarganegaraan", "Jantina", "Jenis (Kemudahan Kesihatan)", "Status Diagnosis", "Ada Ujian",
+            "Daerah", "Mukim/Zon", "Lokaliti", "Diagnosis", "Sub Diagnosis"]
+    for c, h in enumerate(cols):
+        ws.write(0, c, h)
+    dfmt = xlwt.easyxf(num_format_str="dd/mm/yyyy")
+    d = datetime.datetime(2026, 11, 20)
+    base = {"Row_Num": 1, "Umur (Tahun)": 30, "Tkh Notifikasi": d, "Tarikh Diagnosis": d, "Kemudahan Kesihatan": "KK DEMO",
+            "Status Pesakit": "Hidup", "Status Kewarganegaraan": "Warganegara", "Jantina": "Lelaki", "Jenis (Kemudahan Kesihatan)": "KLINIK KESIHATAN",
+            "Ada Ujian": "Ada", "Daerah": "SEGAMAT", "Mukim/Zon": "SG. SEGAMAT", "Lokaliti": "TAMAN DEMO"}
+    rows = [
+        {"Notifikasi no": "T1", "NofMjrSt": "NOF", "Notifikasi Status": "Belum Ambil Tindakan", "Status Diagnosis": "Klinikal", "Diagnosis": "DENGUE/DHF", "Sub Diagnosis": "DENGUE FEVER"},
+        {"Notifikasi no": "T2", "NofMjrSt": "NOF", "Notifikasi Status": "Daftar Notifikasi", "Tkh Daftar Notifikasi": d, "Status Diagnosis": "Probable", "Diagnosis": "VIRAL HEPATITIS", "Sub Diagnosis": "ACUTE HEPATITIS A"},
+        {"Notifikasi no": "T3", "NofMjrSt": "REG", "Notifikasi Status": "Daftar Kes", "Tkh Daftar": d, "Status Diagnosis": "Disahkan Positif Makmal (Lab confirmed Positive)", "Diagnosis": "VIRAL HEPATITIS", "Sub Diagnosis": "CHRONIC HEPATITIS B", "Tarikh Masuk Hospital/Rawatan": d},
+        {"Notifikasi no": "T4", "NofMjrSt": "NOF", "Notifikasi Status": "Abai Notifikasi", "Status Diagnosis": "Epid Link", "Diagnosis": "DYSENTRY"},
+        {"Notifikasi no": "T5", "NofMjrSt": "NOF", "Notifikasi Status": "Abai Notifikasi", "Diagnosis": "AVIAN INFLUENZA", "Daerah": "BATU PAHAT"},
+    ]
+    for r, row in enumerate(rows, 1):
+        full = {**base, **row}
+        for c, h in enumerate(cols):
+            v = full.get(h, "")
+            ws.write(r, c, v, dfmt) if isinstance(v, datetime.datetime) else ws.write(r, c, v)
+    buf = io.BytesIO()
+    wb.save(buf)
+    cols_, data = read_table("x-download.xls", buf.getvalue())
+    m = auto_map(cols_)
+    assert m["notification_id"] == "Notifikasi no" and m["registration_status"] == "Notifikasi Status" and m["case_classification"] == "Status Diagnosis"
+    assert m["sub_disease"] == "Sub Diagnosis" and m["facility_type"] == "Jenis (Kemudahan Kesihatan)" and m["lab_confirmed"] is None
+    assert m["registered_at"] == "Tkh Daftar" and m["first_action_at"] == "Tkh Daftar Notifikasi" and m["received_at"] == "Tkh Terima Notifikasi"
+    pv = build_preview("x-download.xls", cols_, data, m, set(), "Segamat")
+    assert pv["valid"] == 4, pv["errors"]
+    t1, t2, t3, t4 = pv["records"]
+    assert (t1["disease"], t1["registration_status"], t1["action_documentation"], t1["case_classification"]) == ("DENGUE", "pending", "no_documented", "clinical")
+    assert t1["mukim"] == "Sungai Segamat" and t1["lab_confirmed"] is False and t1["facility_type"] == "Klinik Kesihatan"
+    assert (t2["disease"], t2["registration_status"], t2["action_documentation"]) == ("HEPA", "pending", "documented")
+    assert (t3["disease"], t3["registration_status"], t3["case_classification"], t3["lab_confirmed"], t3["admitted"]) == ("VIRAL_HEPATITIS", "registered", "confirmed", True, True)
+    assert (t4["disease"], t4["registration_status"], t4["case_classification"]) == ("DYSENTERY", "rejected", "epi_linked")
+    assert not [e for e in pv["errors"] if e["field"] == "disease"]

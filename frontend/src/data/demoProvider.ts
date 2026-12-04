@@ -114,7 +114,12 @@ export class DemoProvider implements DataProvider {
     if (!can(this.s.user?.role, p)) throw new Error('Akses ditolak: peranan anda tidak dibenarkan untuk tindakan ini.');
   }
   private rules(): DiseaseRule[] {
-    return this.s.rules ?? (this.local ? ruleTemplates() : demoRules());
+    const base = this.local ? ruleTemplates() : demoRules();
+    if (!this.s.rules) return base;
+    // rules saved before a disease template was added: append the new templates (as drafts in real-data mode)
+    const have = new Set(this.s.rules.map((r) => r.code));
+    const missing = base.filter((r) => !have.has(r.code));
+    return missing.length ? [...this.s.rules, ...missing] : this.s.rules;
   }
   private ensureDay(today: string) {
     if (this.s.day !== today && this.local) this.s.day = today; // real data: imports, alerts and edits survive midnight

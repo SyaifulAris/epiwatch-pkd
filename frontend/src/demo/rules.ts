@@ -89,6 +89,19 @@ export function ruleTemplates(): DiseaseRule[] {
       notification_deadline_hours: 24, investigation_deadline_hours: 48,
       cluster: { enabled: true, min_cases: 3, window_days: 3, group_by: 'institution', radius_m: 500, require_linkage: true }
     }),
+    // Other notifiable diseases as eNotifikasi names them: templates only (no deadlines or thresholds until verified).
+    R('VIRAL_HEPATITIS', 'Hepatitis Virus (B, C & lain-lain)', 'Viral hepatitis (B, C & other)', 'Hep B/C', 'medium'),
+    R('COVID19', 'COVID-19', 'COVID-19', 'COVID-19', 'medium'),
+    R('HIV', 'HIV/AIDS', 'HIV/AIDS', 'HIV', 'medium'),
+    R('GONORRHOEA', 'Gonorea', 'Gonorrhoea', 'Gonorea', 'low'),
+    R('SYPHILIS', 'Sifilis', 'Syphilis', 'Sifilis', 'medium'),
+    R('CHANCROID', 'Chancroid', 'Chancroid', 'Chancroid', 'low'),
+    R('DYSENTERY', 'Disentri', 'Dysentery', 'Disentri', 'medium'),
+    R('LEPROSY', 'Kusta', 'Leprosy', 'Kusta', 'medium'),
+    R('TYPHUS', 'Tifus', 'Typhus', 'Tifus', 'medium'),
+    R('CHIKUNGUNYA', 'Chikungunya', 'Chikungunya', 'Chikungunya', 'medium'),
+    R('AVIAN_INFLUENZA', 'Influenza Avian', 'Avian influenza', 'Avian Flu', 'critical', { single_case_alert: true }),
+    R('MERS_COV', 'MERS-CoV', 'MERS-CoV', 'MERS', 'critical', { single_case_alert: true }),
     R('OTHER', 'Penyakit berjangkit lain', 'Other notifiable disease', 'Lain-lain', 'low')
   ];
 }
